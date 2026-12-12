@@ -94,6 +94,7 @@ jobs:
         env:
           PATCH_REPO: ${{ inputs.patch_repository }}
           PATCH_TAG: ${{ inputs.patch_tag }}
+          GITHUB_RELEASE_READ_TOKEN: ${{ github.token }}
         run: ./scripts/Get-PatchRelease.ps1 -Repository $env:PATCH_REPO -Tag $env:PATCH_TAG
       - name: Prepare build tools
         run: |

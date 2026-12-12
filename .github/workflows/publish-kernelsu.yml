@@ -37,6 +37,7 @@ jobs:
           SOURCE_REPO: ${{ vars.AUTO_PATCH_REPO }}
           PUBLISH_TOKEN_CONFIGURED: ${{ secrets.MODULE_RELEASE_TOKEN != '' }}
           FORCE_BUILD: ${{ inputs.force }}
+          GITHUB_RELEASE_READ_TOKEN: ${{ github.token }}
         run: |
           if ($env:GITHUB_EVENT_NAME -eq 'schedule' -and $env:PUBLISH_TOKEN_CONFIGURED -ne 'true') {
             Write-Warning 'Set MODULE_RELEASE_TOKEN to enable scheduled publishing.'
@@ -44,11 +45,12 @@ jobs:
           }
           $source = if ($env:SOURCE_REPO) { $env:SOURCE_REPO } else { 'ShindouAris/morphe-patches' }
           if ($source -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Set AUTO_PATCH_REPO in owner/name format.' }
-          $release = Invoke-RestMethod "https://api.github.com/repos/$source/releases/latest" -TimeoutSec 60
+          $headers = @{ Authorization = "Bearer $env:GITHUB_RELEASE_READ_TOKEN" }
+          $release = Invoke-RestMethod "https://api.github.com/repos/$source/releases/latest" -Headers $headers -TimeoutSec 60
           if ($release.tag_name -notmatch '^[A-Za-z0-9.+_-]+$' -or $release.id -notmatch '^\d+$') {
             throw 'The upstream release metadata is invalid.'
           }
-          $latest = Invoke-RestMethod "https://api.github.com/repos/$env:MODULE_RELEASE_REPO/releases/latest" -SkipHttpErrorCheck -StatusCodeVariable status -TimeoutSec 60
+          $latest = Invoke-RestMethod "https://api.github.com/repos/$env:MODULE_RELEASE_REPO/releases/latest" -Headers $headers -SkipHttpErrorCheck -StatusCodeVariable status -TimeoutSec 60
           if ($status -notin 200,404) { throw "Could not read the public update release ($status)." }
           $marker = "Source-Release: $source $($release.id)"
           if ($env:FORCE_BUILD -ne 'true' -and ($latest.body -split '\r?\n') -contains $marker) {

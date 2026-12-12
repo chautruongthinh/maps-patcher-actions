@@ -12,7 +12,11 @@ if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
 $endpoint = "https://api.github.com/repos/$Repository/releases"
 if ($Tag) { $endpoint += '/tags/' + [Uri]::EscapeDataString($Tag.Trim()) }
 else { $endpoint += '/latest' }
-$release = Invoke-RestMethod -Uri $endpoint -UserAgent 'Maps-Patcher-Actions' -TimeoutSec 60
+$headers = @{}
+if ($env:GITHUB_RELEASE_READ_TOKEN) {
+    $headers.Authorization = "Bearer $env:GITHUB_RELEASE_READ_TOKEN"
+}
+$release = Invoke-RestMethod -Uri $endpoint -Headers $headers -UserAgent 'Maps-Patcher-Actions' -TimeoutSec 60
 $assets = @($release.assets | Where-Object name -Like '*.mpp')
 if ($assets.Count -ne 1) {
     throw 'Choose a release that publishes one Morphe .mpp bundle.'
@@ -21,7 +25,8 @@ $root = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($OutputDirectory)
 $archive = Join-Path $root 'source.zip'
 $checkout = Join-Path $root 'checkout'
 $bundle = Join-Path $root 'patches.mpp'
-Invoke-WebRequest -Uri $release.zipball_url -OutFile $archive -TimeoutSec 180
+$sourceArchive = "https://api.github.com/repos/$Repository/zipball/" + [Uri]::EscapeDataString($release.tag_name)
+Invoke-WebRequest -Uri $sourceArchive -Headers $headers -OutFile $archive -TimeoutSec 180
 Expand-Archive -LiteralPath $archive -DestinationPath $checkout
 $source = Get-ChildItem -LiteralPath $checkout -Directory | Select-Object -First 1
 if (!$source -or !(Test-Path -LiteralPath (Join-Path $source.FullName 'patches-list.json'))) {
