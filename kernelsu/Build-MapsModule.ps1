@@ -13,6 +13,9 @@ param(
     [switch]$AllowCustomSource,
     [ValidateSet('KernelSU','APK')][string]$OutputMode = 'KernelSU',
     [switch]$UnsignedApk,
+    [string]$ModuleVersion,
+    [int]$ModuleVersionCode,
+    [string]$UpdateJsonUrl,
     [string]$OutputDirectory,
     [hashtable]$MorpheOptions = @{},
     [string]$KotlinCompiler,
@@ -21,6 +24,12 @@ param(
     [string]$AndroidBuildTools
 )
 $ErrorActionPreference = 'Stop'
+if ($UpdateJsonUrl -or $ModuleVersion -or $ModuleVersionCode) {
+    if ($OutputMode -ne 'KernelSU' -or $ModuleVersion -notmatch '^[a-zA-Z0-9.+_-]+$' -or
+        $ModuleVersionCode -le 2 -or $UpdateJsonUrl -notmatch '^https://[^\s]+\.json$') {
+        throw 'An update-enabled module needs a valid version, versionCode above 2, and HTTPS update JSON URL.'
+    }
+}
 $repo = Split-Path $PSScriptRoot
 $build = [IO.Directory]::CreateDirectory((Join-Path $repo 'build')).FullName
 function Assert-ShindouRevision($source) {

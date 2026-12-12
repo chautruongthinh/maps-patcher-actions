@@ -1,0 +1,109 @@
+name: Publish KernelSU update
+
+on:
+  schedule:
+    - cron: "23 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Build lại dù tag nguồn chưa đổi"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kernelsu-update-feed
+
+env:
+  MODULE_RELEASE_REPO: chautruongthinh/maps-kernelsu-updates
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      source: ${{ steps.plan.outputs.source }}
+      source_tag: ${{ steps.plan.outputs.source_tag }}
+      source_id: ${{ steps.plan.outputs.source_id }}
+      version: ${{ steps.plan.outputs.version }}
+      version_code: ${{ steps.plan.outputs.version_code }}
+    steps:
+      - id: plan
+        shell: pwsh
+        env:
+          SOURCE_REPO: ${{ vars.AUTO_PATCH_REPO }}
+          PUBLISH_TOKEN_CONFIGURED: ${{ secrets.MODULE_RELEASE_TOKEN != '' }}
+          FORCE_BUILD: ${{ inputs.force }}
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'schedule' -and $env:PUBLISH_TOKEN_CONFIGURED -ne 'true') {
+            Write-Warning 'Set MODULE_RELEASE_TOKEN to enable scheduled publishing.'
+            return
+          }
+          $source = if ($env:SOURCE_REPO) { $env:SOURCE_REPO } else { 'ShindouAris/morphe-patches' }
+          if ($source -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Set AUTO_PATCH_REPO in owner/name format.' }
+          $release = Invoke-RestMethod "https://api.github.com/repos/$source/releases/latest" -TimeoutSec 60
+          if ($release.tag_name -notmatch '^[A-Za-z0-9.+_-]+$' -or $release.id -notmatch '^\d+$') {
+            throw 'The upstream release metadata is invalid.'
+          }
+          $latest = Invoke-RestMethod "https://api.github.com/repos/$env:MODULE_RELEASE_REPO/releases/latest" -SkipHttpErrorCheck -StatusCodeVariable status -TimeoutSec 60
+          if ($status -notin 200,404) { throw "Could not read the public update release ($status)." }
+          $marker = "Source-Release: $source $($release.id)"
+          if ($env:FORCE_BUILD -ne 'true' -and ($latest.body -split '\r?\n') -contains $marker) {
+            "Already published $source $($release.tag_name)." >> $env:GITHUB_STEP_SUMMARY
+            return
+          }
+          $code = 1000 + [int]$env:GITHUB_RUN_NUMBER
+          @(
+            'build=true'
+            "source=$source"
+            "source_tag=$($release.tag_name)"
+            "source_id=$($release.id)"
+            "version=$($release.tag_name)-r$env:GITHUB_RUN_NUMBER"
+            "version_code=$code"
+          ) >> $env:GITHUB_OUTPUT
+
+  build:
+    if: needs.plan.outputs.build == 'true'
+    needs: plan
+    uses: ./.github/workflows/build-maps.yml
+    with:
+      output: kernelsu
+      patch_repository: ${{ needs.plan.outputs.source }}
+      patch_tag: ${{ needs.plan.outputs.source_tag }}
+      root_patches: ${{ vars.AUTO_ROOT_PATCHES }}
+      module_version: ${{ needs.plan.outputs.version }}
+      module_version_code: ${{ fromJSON(needs.plan.outputs.version_code) }}
+      module_update_url: https://github.com/chautruongthinh/maps-kernelsu-updates/releases/latest/download/update.json
+    secrets:
+      STOCK_APK_URL: ${{ secrets.STOCK_APK_URL }}
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: Maps-KernelSU-GMS
+          path: module
+      - name: Publish update
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.MODULE_RELEASE_TOKEN }}
+          SOURCE_REPO: ${{ needs.plan.outputs.source }}
+          SOURCE_TAG: ${{ needs.plan.outputs.source_tag }}
+          SOURCE_ID: ${{ needs.plan.outputs.source_id }}
+        run: |
+          if (!$env:GH_TOKEN) {
+            Write-Warning 'Module built. Set MODULE_RELEASE_TOKEN for automatic publishing.'
+            return
+          }
+          $zip = Get-ChildItem -LiteralPath module -Filter '*.zip' -File
+          if (@($zip).Count -ne 1) { throw 'Expected exactly one KernelSU ZIP.' }
+          ./scripts/Publish-KernelSuRelease.ps1 -ModuleZip $zip.FullName -ReleaseRepository $env:MODULE_RELEASE_REPO -SourceRepository $env:SOURCE_REPO -SourceTag $env:SOURCE_TAG -SourceReleaseId $env:SOURCE_ID

@@ -9,7 +9,10 @@ param(
     [string]$DesktopJar,
     [string]$AndroidBuildTools,
     [string]$AndroidPlatform,
-    [string]$KotlinCompiler
+    [string]$KotlinCompiler,
+    [string]$ModuleVersion,
+    [int]$ModuleVersionCode,
+    [string]$UpdateJsonUrl
 )
 
 $ErrorActionPreference = 'Stop'
@@ -74,5 +77,8 @@ $parameters = @{
     AndroidBuildTools = $AndroidBuildTools
     AndroidPlatform = $AndroidPlatform
     KotlinCompiler = $KotlinCompiler
+    ModuleVersion = $ModuleVersion
+    ModuleVersionCode = $ModuleVersionCode
+    UpdateJsonUrl = $UpdateJsonUrl
 }
 & "$PSScriptRoot/../kernelsu/Build-MapsModule.ps1" @parameters

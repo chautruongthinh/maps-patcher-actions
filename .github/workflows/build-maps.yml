@@ -1,6 +1,32 @@
 name: Build Google Maps
 
 on:
+  workflow_call:
+    inputs:
+      output:
+        type: string
+        default: kernelsu
+      patch_repository:
+        type: string
+      patch_tag:
+        type: string
+      root_patches:
+        type: string
+      module_version:
+        type: string
+      module_version_code:
+        type: number
+      module_update_url:
+        type: string
+    secrets:
+      STOCK_APK_URL:
+        required: true
+      APK_KEYSTORE_BASE64:
+        required: false
+      APK_KEYSTORE_PASSWORD:
+        required: false
+      APK_KEY_PASSWORD:
+        required: false
   workflow_dispatch:
     inputs:
       output:
@@ -89,11 +115,14 @@ jobs:
           APK_PATCHES: ${{ inputs.apk_patches }}
           APK_PACKAGE: ${{ inputs.apk_package }}
           APK_NAME: ${{ inputs.apk_name }}
+          MODULE_VERSION: ${{ inputs.module_version }}
+          MODULE_VERSION_CODE: ${{ inputs.module_version_code }}
+          MODULE_UPDATE_URL: ${{ inputs.module_update_url }}
         run: |
           $isApk = $env:BUILD_OUTPUT -eq 'microg'
           $mode = if ($isApk) { 'APK' } else { 'KernelSU' }
           $names = if ($isApk) { $env:APK_PATCHES } else { $env:ROOT_PATCHES }
-          ./scripts/Build-Distribution.ps1 -Mode $mode -StockApk build/maps-stock.apk -ReleaseFile build/source/release.json -PatchNames $names -PackageName $env:APK_PACKAGE -AppName $env:APK_NAME
+          ./scripts/Build-Distribution.ps1 -Mode $mode -StockApk build/maps-stock.apk -ReleaseFile build/source/release.json -PatchNames $names -PackageName $env:APK_PACKAGE -AppName $env:APK_NAME -ModuleVersion $env:MODULE_VERSION -ModuleVersionCode ([int]$env:MODULE_VERSION_CODE) -UpdateJsonUrl $env:MODULE_UPDATE_URL
       - uses: actions/upload-artifact@v6
         if: matrix.output == 'kernelsu'
         with:
