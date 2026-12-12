@@ -1,0 +1,170 @@
+name: Build Google Maps
+
+on:
+  workflow_dispatch:
+    inputs:
+      output:
+        description: "Đầu ra"
+        type: choice
+        options: [both, kernelsu, microg]
+        default: both
+      patch_repository:
+        description: "Repo patch GitHub"
+        default: ShindouAris/morphe-patches
+        type: string
+      patch_tag:
+        description: "Tag phát hành. Để trống để lấy bản mới nhất"
+        type: string
+      root_patches:
+        description: "Tên patch KernelSU, cách nhau bằng dấu phẩy. Trống dùng mặc định"
+        type: string
+      apk_patches:
+        description: "Tên patch APK, cách nhau bằng dấu phẩy. Trống dùng mặc định"
+        type: string
+      apk_package:
+        description: "Tên gói APK MicroG-RE (tùy chọn)"
+        type: string
+      apk_name:
+        description: "Tên hiển thị APK (tùy chọn)"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.output }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        output: ${{ fromJSON(inputs.output == 'both' && '["kernelsu","microg"]' || format('["{0}"]', inputs.output)) }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Download and verify stock Maps APK
+        env:
+          STOCK_APK_URL: ${{ secrets.STOCK_APK_URL }}
+          STOCK_APK_SHA256: ${{ vars.STOCK_APK_SHA256 }}
+        run: |
+          if ($env:STOCK_APK_URL -notmatch '^https://') { throw 'Set the STOCK_APK_URL secret to a direct HTTPS download.' }
+          if ($env:STOCK_APK_SHA256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Set STOCK_APK_SHA256 to the stock APK SHA-256.' }
+          New-Item -ItemType Directory -Path build -Force | Out-Null
+          try { Invoke-WebRequest -Uri $env:STOCK_APK_URL -OutFile build/maps-stock.apk -TimeoutSec 240 }
+          catch { throw 'Could not download the stock APK. Check the direct download link and its expiration.' }
+          if ((Get-FileHash -LiteralPath build/maps-stock.apk).Hash -ne $env:STOCK_APK_SHA256) {
+            throw 'Downloaded APK does not match STOCK_APK_SHA256.'
+          }
+      - name: Fetch patch release
+        env:
+          PATCH_REPO: ${{ inputs.patch_repository }}
+          PATCH_TAG: ${{ inputs.patch_tag }}
+        run: ./scripts/Get-PatchRelease.ps1 -Repository $env:PATCH_REPO -Tag $env:PATCH_TAG
+      - name: Prepare build tools
+        run: |
+          $sdk = $env:ANDROID_HOME
+          if (!(Test-Path "$sdk/build-tools/35.0.0/zipalign.exe") -or !(Test-Path "$sdk/platforms/android-35/android.jar")) {
+            & "$sdk/cmdline-tools/latest/bin/sdkmanager.bat" 'build-tools;35.0.0' 'platforms;android-35'
+            if ($LASTEXITCODE) { throw 'Android SDK installation failed.' }
+          }
+          Invoke-WebRequest -Uri 'https://github.com/MorpheApp/morphe-desktop/releases/download/v2.6.3/morphe-desktop-2.6.3-all.jar' -OutFile build/morphe-desktop-2.6.3-all.jar -TimeoutSec 180
+      - name: Prepare Kotlin compiler
+        if: matrix.output == 'kernelsu'
+        run: |
+          Invoke-WebRequest -Uri 'https://github.com/JetBrains/kotlin/releases/download/v2.3.21/kotlin-compiler-2.3.21.zip' -OutFile build/kotlin.zip -TimeoutSec 180
+          Expand-Archive -LiteralPath build/kotlin.zip -DestinationPath build
+      - name: Apply patches
+        env:
+          BUILD_OUTPUT: ${{ matrix.output }}
+          ROOT_PATCHES: ${{ inputs.root_patches }}
+          APK_PATCHES: ${{ inputs.apk_patches }}
+          APK_PACKAGE: ${{ inputs.apk_package }}
+          APK_NAME: ${{ inputs.apk_name }}
+        run: |
+          $isApk = $env:BUILD_OUTPUT -eq 'microg'
+          $mode = if ($isApk) { 'APK' } else { 'KernelSU' }
+          $names = if ($isApk) { $env:APK_PATCHES } else { $env:ROOT_PATCHES }
+          ./scripts/Build-Distribution.ps1 -Mode $mode -StockApk build/maps-stock.apk -ReleaseFile build/source/release.json -PatchNames $names -PackageName $env:APK_PACKAGE -AppName $env:APK_NAME
+      - uses: actions/upload-artifact@v4
+        if: matrix.output == 'kernelsu'
+        with:
+          name: Maps-KernelSU-GMS
+          path: dist/*.zip
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: matrix.output == 'microg'
+        with:
+          name: Maps-MicroG-unsigned
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  sign:
+    name: Sign APK MicroG-RE
+    if: ${{ !cancelled() && inputs.output != 'kernelsu' }}
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Maps-MicroG-unsigned
+          path: unsigned
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Sign and verify APK
+        shell: pwsh
+        env:
+          APK_KEYSTORE_BASE64: ${{ secrets.APK_KEYSTORE_BASE64 }}
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEY_ALIAS: ${{ vars.APK_KEY_ALIAS }}
+          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD }}
+        run: |
+          $file = Get-ChildItem -LiteralPath unsigned -Filter '*.apk' -File
+          if (@($file).Count -ne 1) { throw 'Expected exactly one unsigned APK.' }
+          $keystore = Join-Path $env:RUNNER_TEMP 'maps-signing.jks'
+          try {
+            if ($env:APK_KEYSTORE_BASE64) {
+              if (!$env:APK_KEYSTORE_PASSWORD -or !$env:APK_KEY_ALIAS) { throw 'Set APK_KEYSTORE_PASSWORD and APK_KEY_ALIAS.' }
+              [IO.File]::WriteAllBytes($keystore,[Convert]::FromBase64String($env:APK_KEYSTORE_BASE64))
+            } else {
+              $env:APK_KEYSTORE_PASSWORD = [guid]::NewGuid().ToString('N')
+              $env:APK_KEY_ALIAS = 'maps'
+              & keytool -genkeypair -keystore $keystore -storetype PKCS12 -alias $env:APK_KEY_ALIAS -storepass:env APK_KEYSTORE_PASSWORD -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Maps Actions'
+              if ($LASTEXITCODE) { throw 'Could not create the signing key.' }
+              Write-Warning 'This build uses a temporary signing key. Use a persistent keystore to install future builds as updates.'
+            }
+            if (!$env:APK_KEY_PASSWORD) { $env:APK_KEY_PASSWORD = $env:APK_KEYSTORE_PASSWORD }
+            $signer = "$env:ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar"
+            if (!(Test-Path -LiteralPath $signer)) {
+              & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" 'build-tools;35.0.0'
+              if ($LASTEXITCODE) { throw 'Android Build Tools installation failed.' }
+            }
+            New-Item -ItemType Directory -Path signed | Out-Null
+            $output = Join-Path (Resolve-Path signed).Path $file.Name
+            & java -jar $signer sign --ks $keystore --ks-key-alias $env:APK_KEY_ALIAS --ks-pass env:APK_KEYSTORE_PASSWORD --key-pass env:APK_KEY_PASSWORD --v4-signing-enabled false --out $output $file.FullName
+            if ($LASTEXITCODE) { throw 'APK signing failed.' }
+            & java -jar $signer verify $output
+            if ($LASTEXITCODE) { throw 'APK signature verification failed.' }
+          } finally {
+            if (Test-Path -LiteralPath $keystore) { Remove-Item -LiteralPath $keystore -Force }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Maps-APK-MicroG-RE
+          path: signed/*.apk
+          if-no-files-found: error
+          compression-level: 0

@@ -1,0 +1,42 @@
+param(
+    [string]$Repository = 'ShindouAris/morphe-patches',
+    [string]$Tag,
+    [string]$OutputDirectory = 'build/source'
+)
+
+$ErrorActionPreference = 'Stop'
+$Repository = $Repository.Trim() -replace '^https://github\.com/', '' -replace '(?:\.git)?/?$', ''
+if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
+    throw 'Use a GitHub repository in owner/name format or its HTTPS URL.'
+}
+$endpoint = "https://api.github.com/repos/$Repository/releases"
+if ($Tag) { $endpoint += '/tags/' + [Uri]::EscapeDataString($Tag.Trim()) }
+else { $endpoint += '/latest' }
+$release = Invoke-RestMethod -Uri $endpoint -UserAgent 'Maps-Patcher-Actions' -TimeoutSec 60
+$assets = @($release.assets | Where-Object name -Like '*.mpp')
+if ($assets.Count -ne 1) {
+    throw 'Choose a release that publishes one Morphe .mpp bundle.'
+}
+$root = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($OutputDirectory)).FullName
+$archive = Join-Path $root 'source.zip'
+$checkout = Join-Path $root 'checkout'
+$bundle = Join-Path $root 'patches.mpp'
+Invoke-WebRequest -Uri $release.zipball_url -OutFile $archive -TimeoutSec 180
+Expand-Archive -LiteralPath $archive -DestinationPath $checkout
+$source = Get-ChildItem -LiteralPath $checkout -Directory | Select-Object -First 1
+if (!$source -or !(Test-Path -LiteralPath (Join-Path $source.FullName 'patches-list.json'))) {
+    throw 'The release source needs a patches-list.json catalog.'
+}
+Invoke-WebRequest -Uri $assets[0].browser_download_url -OutFile $bundle -TimeoutSec 180
+$digest = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash
+if ($assets[0].digest -and $assets[0].digest -ne "sha256:$digest") {
+    throw 'Patch bundle SHA-256 does not match the GitHub release asset.'
+}
+@{
+    Repository = $Repository
+    Tag = $release.tag_name
+    Directory = $source.FullName
+    Bundle = $bundle
+    SHA256 = $digest
+} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'release.json') -Encoding UTF8
+Write-Host "Loaded $Repository $($release.tag_name)"
