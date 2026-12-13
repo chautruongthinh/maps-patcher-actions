@@ -1,11 +1,16 @@
+[CmdletBinding(DefaultParameterSetName='Event')]
 param(
-    [Parameter(Mandatory)][string]$EventPath
+    [Parameter(Mandatory, ParameterSetName='Event')][string]$EventPath,
+    [Parameter(Mandatory, ParameterSetName='Issue')][string]$Body
 )
 
 $ErrorActionPreference = 'Stop'
-$event = Get-Content -LiteralPath $EventPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($PSCmdlet.ParameterSetName -eq 'Event') {
+    $event = Get-Content -LiteralPath $EventPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $Body = $event.issue.body
+}
 $sections = @{}
-foreach ($section in [regex]::Matches($event.issue.body, '(?ms)^### (?<name>[^\r\n]+)\r?\n(?<value>.*?)(?=^### |\z)')) {
+foreach ($section in [regex]::Matches($Body, '(?ms)^### (?<name>[^\r\n]+)\r?\n(?<value>.*?)(?=^### |\z)')) {
     $name = $section.Groups['name'].Value.Trim()
     if ($sections.ContainsKey($name)) { throw "Mục bị lặp trong biểu mẫu: $name" }
     $value = $section.Groups['value'].Value.Trim()

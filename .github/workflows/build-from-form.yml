@@ -4,7 +4,7 @@ on:
   issues:
     types: [opened]
 
-run-name: Chọn patch Maps · #${{ github.event.issue.number }}
+run-name: "Chọn patch Maps · #${{ github.event.issue.number }}"
 
 permissions:
   contents: read

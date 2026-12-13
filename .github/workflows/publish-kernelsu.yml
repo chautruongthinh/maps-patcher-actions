@@ -9,6 +9,10 @@ on:
         description: "Build lại dù tag nguồn chưa đổi"
         type: boolean
         default: false
+      issue_number:
+        description: "Số issue để phát hành lại với đúng các patch đã chọn"
+        type: number
+        default: 0
   workflow_call:
     inputs:
       setup_profile:
@@ -44,6 +48,10 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       version_code: ${{ steps.plan.outputs.version_code }}
     steps:
+      - uses: actions/checkout@v5
+        if: inputs.issue_number > 0
+        with:
+          persist-credentials: false
       - id: plan
         shell: pwsh
         env:
@@ -54,6 +62,8 @@ jobs:
           SETUP_PROFILE: ${{ inputs.setup_profile }}
           PROFILE_REPO: ${{ inputs.profile_repository }}
           PROFILE_PATCHES: ${{ inputs.profile_patches }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
           GITHUB_RELEASE_READ_TOKEN: ${{ github.token }}
         run: |
           if ($env:PRIVATE_REPO -eq 'true') {
@@ -61,7 +71,7 @@ jobs:
               Write-Warning 'KernelSU needs a public HTTPS release feed. Skipping this schedule run.'
               return
             }
-            throw 'Repo đang private nên KernelSU không tải được bản cập nhật. Cần chuyển repo sang public để phát hành, hoặc chọn Module KernelSU (chỉ build ZIP) để lấy artifact.'
+            throw 'Repo đang private. Cần chuyển repo sang public để KernelSU tải được bản cập nhật.'
           }
           $source = if ($env:SOURCE_REPO) { $env:SOURCE_REPO } else { 'ShindouAris/morphe-patches' }
           $patches = $env:ROOT_PATCHES
@@ -71,7 +81,19 @@ jobs:
           $notes = [string]$latest.body -split '\r?\n'
           $profileLine = $notes | Where-Object { $_.StartsWith('Build-Profile: ') } | Select-Object -First 1
           $profile = if ($profileLine) { $profileLine.Substring('Build-Profile: '.Length) | ConvertFrom-Json }
-          if ($env:SETUP_PROFILE -eq 'true') {
+          $issueNumber = [int]$env:ISSUE_NUMBER
+          if ($issueNumber -gt 0) {
+            $issue = Invoke-RestMethod "https://api.github.com/repos/$env:MODULE_RELEASE_REPO/issues/$issueNumber" -Headers $headers -TimeoutSec 60
+            if ($issue.user.login -ne $env:REPOSITORY_OWNER -or $issue.pull_request -or !$issue.body) {
+              throw 'Chọn issue build do chủ repo tạo.'
+            }
+            $request = ./scripts/Read-BuildRequest.ps1 -Body $issue.body
+            if ($request.output -eq 'microg' -or $request.patch_tag) {
+              throw 'Issue phải có đầu ra KernelSU và để trống Tag nguồn.'
+            }
+            $source = $request.patch_repository
+            $patches = $request.root_patches
+          } elseif ($env:SETUP_PROFILE -eq 'true') {
             $source = $env:PROFILE_REPO
             $patches = $env:PROFILE_PATCHES
           } elseif ($profile) {
@@ -86,7 +108,7 @@ jobs:
           }
           $marker = "Source-Release: $source $($release.id)"
           $samePatches = $profile -and $profile.patches -eq [string]$patches
-          if ($env:SETUP_PROFILE -ne 'true' -and $env:FORCE_BUILD -ne 'true' -and $notes -contains $marker -and $samePatches) {
+          if ($issueNumber -eq 0 -and $env:SETUP_PROFILE -ne 'true' -and $env:FORCE_BUILD -ne 'true' -and $notes -contains $marker -and $samePatches) {
             "Already published $source $($release.tag_name)." >> $env:GITHUB_STEP_SUMMARY
             return
           }

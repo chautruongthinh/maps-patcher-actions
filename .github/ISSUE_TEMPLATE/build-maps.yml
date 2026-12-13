@@ -6,12 +6,11 @@ body:
     id: output
     attributes:
       label: Đầu ra
-      description: Các lựa chọn có module KernelSU sẽ tự phát hành lên Releases. Chế độ chỉ build ZIP lưu tệp trong Artifacts.
+      description: Chọn đầu ra có KernelSU để tự phát hành bản cập nhật lên Releases.
       options:
         - Module KernelSU
         - APK MicroG-RE
         - Cả module KernelSU và APK MicroG-RE
-        - Module KernelSU (chỉ build ZIP)
       default: 0
     validations:
       required: true
@@ -74,7 +73,7 @@ body:
     id: tag
     attributes:
       label: Tag nguồn
-      description: Để trống khi phát hành KernelSU. Dùng tag cụ thể cho bản APK hoặc ZIP thử.
+      description: Để trống khi phát hành KernelSU. Dùng tag cụ thể khi chỉ build APK.
       placeholder: v1.14.1
       # BEGIN PATCH TAG
       # END PATCH TAG
