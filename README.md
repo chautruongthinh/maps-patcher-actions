@@ -14,19 +14,18 @@ Build Google Maps **26.44.06.1006895251** trên GitHub Actions. Workflow chạy 
 2. Tạo repository variable `STOCK_APK_SHA256` từ kết quả `(Get-FileHash .\maps-stock.apk -Algorithm SHA256).Hash`. Pipeline còn kiểm tra package, phiên bản và chứng thư Google trước khi patch.
 3. Để nâng cấp APK qua nhiều lần build, thêm secret `APK_KEYSTORE_BASE64` và `APK_KEYSTORE_PASSWORD`, cùng variable `APK_KEY_ALIAS`. Nếu mật khẩu khóa khác mật khẩu keystore, thêm `APK_KEY_PASSWORD`. Có thể lấy Base64 bằng `[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\maps.jks).Path))`. Giữ một bản sao keystore. Khi chưa có bộ secret ký, mỗi lần build dùng một khóa tạm với chữ ký riêng.
 
-## Build
+## Chọn patch và build
 
-Vào **Actions → Build Google Maps → Run workflow**. Chọn `microg`, `kernelsu` hoặc `both`.
+1. Mở [biểu mẫu chọn patch](https://github.com/chautruongthinh/maps-patcher-actions/issues/new?template=build-maps.yml), chọn đầu ra và tick các patch cần dùng. Để trống toàn bộ nhóm patch để dùng cấu hình mặc định. APK luôn thêm MicroG-RE và đổi tên gói.
+2. Gửi biểu mẫu bằng tài khoản chủ repo. Mở [Actions](https://github.com/chautruongthinh/maps-patcher-actions/actions/workflows/build-from-form.yml) và chọn lần chạy theo số issue. Khi hoàn tất, mở **Artifacts** rồi giải nén lớp ZIP của GitHub để lấy APK hoặc ZIP KernelSU.
+3. Với nguồn khác, điền `owner/repo` trong **Repo patch**. Release nguồn cần có mã nguồn, `patches-list.json` và một asset `.mpp`. Nếu cần patch chưa có trên biểu mẫu, điền tên vào **Patch bổ sung**. Để trống tag để dùng bản ổn định mới nhất.
 
-- `patch_repository` mặc định là `ShindouAris/morphe-patches`. Có thể đổi sang repo GitHub công khai cung cấp source, `patches-list.json` và một asset `.mpp` trong cùng release. Giữ trống `patch_tag` để lấy bản ổn định mới nhất.
-- `root_patches` và `apk_patches` nhận tên patch cách nhau bằng dấu phẩy. Để trống dùng cấu hình mặc định từ catalog. Ví dụ cho root, nhập `Customization screen,Blue pin,Phone speed overlay`. APK MicroG-RE luôn có các patch MicroG-RE và đổi tên gói.
-- `apk_package` và `apk_name` là tên gói và tên hiển thị tùy chọn. Để trống để dùng mặc định của nguồn.
-- Khi chạy xong, tải artifact ở trang kết quả. Giải nén lớp ZIP do GitHub bọc bên ngoài để lấy tệp `.apk` hoặc ZIP KernelSU bên trong.
+**Actions → Build Google Maps → Run workflow** vẫn nhận đầu ra `both` và danh sách tên patch cách nhau bằng dấu phẩy.
 
-Module cần APK trên điện thoại khớp SHA-256 với APK đầu vào. Module dùng manifest gốc nên Android Auto tùy chỉnh, theo dõi media và Timeline nền vẫn cần các dịch vụ mà manifest gốc chưa đăng ký. `Phone speed overlay` hỗ trợ VIETMAP LIVE và Waze Mod với bundle ShindouAris v1.13.0 và v1.14.1 đã kiểm tra. Tên patch và thay đổi theo phiên bản xem trong catalog của nguồn. [ShindouAris patches](https://github.com/ShindouAris/morphe-patches)
+`Android Auto Car App Library` có trong nhóm APK MicroG-RE. Patch này đăng ký `MapsCarAppService` và các tùy chọn Android Auto riêng của ShindouAris. Module dùng manifest gốc, với dịch vụ Android Auto của Google. `Phone speed overlay` trên module đưa dữ liệu VIETMAP LIVE hoặc Waze Mod lên màn hình điện thoại. APK trên điện thoại cần khớp SHA-256 với APK đầu vào để module có thể mount. [ShindouAris patches](https://github.com/ShindouAris/morphe-patches)
 
 ## Cập nhật trong KernelSU Manager
 
-Cài ZIP từ [repo phát hành công khai](https://github.com/chautruongthinh/maps-kernelsu-updates/releases/latest) một lần, rồi khởi động lại. Các bản kế tiếp sẽ xuất hiện trong KernelSU Manager dưới cùng ID module `gmaps_stock_gms`. Nút cập nhật cài ZIP và module mới có hiệu lực sau khi khởi động lại.
+Khi repo ở chế độ công khai, chọn **Module KernelSU và phát hành bản cập nhật** trên biểu mẫu. Sau khi build thành công, [Releases của repo](https://github.com/chautruongthinh/maps-patcher-actions/releases/latest) chứa ZIP, `update.json` và cấu hình patch dùng cho các lần chạy tiếp theo. Cài ZIP này trong KernelSU Manager một lần rồi khởi động lại để chuyển sang nguồn cập nhật của repo hiện tại.
 
-Workflow **Publish KernelSU update** kiểm tra bản ổn định mới của nguồn mỗi hai giờ. Khi có release mới, workflow build ZIP, tăng `versionCode` và phát hành ZIP cùng `update.json`. Với nguồn ShindouAris, workflow mặc định build cả Phone speed overlay. Nếu build thất bại, nguồn cập nhật tiếp tục trỏ tới bản phát hành thành công gần nhất. Repo private cần secret `MODULE_RELEASE_TOKEN` có quyền **Contents: Read and write** giới hạn ở repo phát hành. `AUTO_PATCH_REPO` và `AUTO_ROOT_PATCHES` là biến tùy chọn cho nguồn và tên patch. Khi cần build lại cùng tag, chạy workflow thủ công và bật `force`.
+Workflow **Publish KernelSU update** kiểm tra bản ổn định mới của nguồn mỗi hai giờ, dùng các patch từ lần phát hành gần nhất và tăng `versionCode` khi phát hành. `AUTO_PATCH_REPO` và `AUTO_ROOT_PATCHES` cho phép chủ repo ghi đè nguồn và danh sách patch theo lịch. Workflow dùng `GITHUB_TOKEN` của repo. Nếu build thất bại, KernelSU tiếp tục thấy bản phát hành thành công gần nhất. Có thể chạy workflow thủ công với **force** để build lại cùng bản nguồn.

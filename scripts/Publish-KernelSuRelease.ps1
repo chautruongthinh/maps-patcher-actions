@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][string]$SourceRepository,
     [Parameter(Mandatory)][string]$SourceTag,
     [Parameter(Mandatory)][long]$SourceReleaseId,
+    [string]$SourcePatches,
     [string]$GitHubCli = 'gh'
 )
 
@@ -34,6 +35,7 @@ $stage = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) (
 $publishZip = Join-Path $stage 'Maps-KernelSU-GMS.zip'
 Copy-Item -LiteralPath $zipPath -Destination $publishZip
 $notes = Join-Path $stage 'CHANGELOG.md'
+$profile = @{ repository = $SourceRepository; patches = [string]$SourcePatches } | ConvertTo-Json -Compress
 @(
     "## Maps Speed for KernelSU $($properties.version)"
     ''
@@ -42,6 +44,7 @@ $notes = Join-Path $stage 'CHANGELOG.md'
     "[Patch source $SourceTag](https://github.com/$SourceRepository/releases/tag/$SourceTag)"
     ''
     "Source-Release: $SourceRepository $SourceReleaseId"
+    "Build-Profile: $profile"
 ) | Set-Content -LiteralPath $notes -Encoding utf8
 $jsonPath = Join-Path $stage 'update.json'
 @{

@@ -1,0 +1,88 @@
+name: Chọn patch và build Maps
+description: Tick patch cho Google Maps 26.44 và tạo APK MicroG-RE hoặc module KernelSU.
+title: "[Build Maps] "
+body:
+  - type: dropdown
+    id: output
+    attributes:
+      label: Đầu ra
+      options:
+        - Module KernelSU
+        - Module KernelSU và phát hành bản cập nhật
+        - APK MicroG-RE
+    validations:
+      required: true
+  - type: checkboxes
+    id: common
+    attributes:
+      label: Patch dùng chung
+      description: Để trống tất cả các nhóm patch để dùng cấu hình mặc định.
+      options:
+        - label: "120 refresh rate"
+        - label: Account sheet cleanup
+        - label: Any media app
+        - label: Better offline maps
+        - label: Black theme
+        - label: Blue pin
+        - label: Customization screen
+        - label: Debug log export
+        - label: Hide ads and clutter
+        - label: Legacy icon
+        - label: Light map
+        - label: Location provider toggle
+        - label: Map region
+        - label: Media panel can be closed
+        - label: Offline saved places
+        - label: Power saving mode
+        - label: Proxy
+        - label: Rectangle shapes
+        - label: Remove sign-in prompts
+        - label: Remove telemetry
+        - label: Review counts in navigation search
+        - label: Speeding chime
+        - label: Trim account menu
+        - label: Zoom controls in navigation
+  - type: checkboxes
+    id: root
+    attributes:
+      label: Patch cho KernelSU
+      description: Đồng hồ tốc độ VIETMAP LIVE hoặc Waze Mod trên màn hình điện thoại.
+      options:
+        - label: Phone speed overlay
+  - type: checkboxes
+    id: apk
+    attributes:
+      label: Patch cho APK MicroG-RE
+      description: Android Auto Car App Library cần dịch vụ mới trong manifest. Các patch MicroG-RE và đổi tên gói được tự động thêm.
+      options:
+        - label: Android Auto Car App Library
+        - label: Change app name
+        - label: Follow playing media
+        - label: Remove permissions
+  - type: input
+    id: repository
+    attributes:
+      label: Repo patch
+      description: Để trống để dùng ShindouAris/morphe-patches.
+      placeholder: ShindouAris/morphe-patches
+  - type: input
+    id: tag
+    attributes:
+      label: Tag nguồn
+      description: Để trống để dùng bản ổn định mới nhất.
+      placeholder: v1.14.1
+  - type: input
+    id: extra
+    attributes:
+      label: Patch bổ sung
+      description: Dùng cho các patch từ nguồn khác hoặc bản mới chưa có trên biểu mẫu. Nhập tên patch cách nhau bằng dấu phẩy.
+  - type: input
+    id: app_package
+    attributes:
+      label: Tên gói APK
+      placeholder: app.example.maps
+  - type: input
+    id: app_name
+    attributes:
+      label: Tên hiển thị APK
+      placeholder: Maps MicroG

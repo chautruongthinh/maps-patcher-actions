@@ -1,0 +1,69 @@
+name: Build từ biểu mẫu chọn patch
+
+on:
+  issues:
+    types: [opened]
+
+run-name: Chọn patch Maps · #${{ github.event.issue.number }}
+
+permissions:
+  contents: read
+
+jobs:
+  selection:
+    if: >-
+      github.event.sender.login == github.event.repository.owner.login &&
+      github.event.issue.user.login == github.event.repository.owner.login &&
+      startsWith(github.event.issue.body, '### Đầu ra')
+    runs-on: ubuntu-latest
+    outputs:
+      output: ${{ steps.selection.outputs.output }}
+      publish: ${{ steps.selection.outputs.publish }}
+      patch_repository: ${{ steps.selection.outputs.patch_repository }}
+      patch_tag: ${{ steps.selection.outputs.patch_tag }}
+      root_patches: ${{ steps.selection.outputs.root_patches }}
+      apk_patches: ${{ steps.selection.outputs.apk_patches }}
+      apk_package: ${{ steps.selection.outputs.apk_package }}
+      apk_name: ${{ steps.selection.outputs.apk_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: selection
+        shell: pwsh
+        run: |
+          $selection = ./scripts/Read-BuildRequest.ps1 -EventPath $env:GITHUB_EVENT_PATH
+          foreach ($item in $selection.GetEnumerator()) {
+            "$($item.Key)=$($item.Value)" >> $env:GITHUB_OUTPUT
+          }
+
+  build:
+    needs: selection
+    if: needs.selection.outputs.publish != 'true'
+    uses: ./.github/workflows/build-maps.yml
+    with:
+      output: ${{ needs.selection.outputs.output }}
+      patch_repository: ${{ needs.selection.outputs.patch_repository }}
+      patch_tag: ${{ needs.selection.outputs.patch_tag }}
+      root_patches: ${{ needs.selection.outputs.root_patches }}
+      apk_patches: ${{ needs.selection.outputs.apk_patches }}
+      apk_package: ${{ needs.selection.outputs.apk_package }}
+      apk_name: ${{ needs.selection.outputs.apk_name }}
+    secrets:
+      STOCK_APK_URL: ${{ secrets.STOCK_APK_URL }}
+      APK_KEYSTORE_BASE64: ${{ secrets.APK_KEYSTORE_BASE64 }}
+      APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+      APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD }}
+
+  publish:
+    needs: selection
+    if: needs.selection.outputs.publish == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-kernelsu.yml
+    with:
+      setup_profile: true
+      profile_repository: ${{ needs.selection.outputs.patch_repository }}
+      profile_patches: ${{ needs.selection.outputs.root_patches }}
+    secrets:
+      STOCK_APK_URL: ${{ secrets.STOCK_APK_URL }}

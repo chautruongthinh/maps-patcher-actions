@@ -13,7 +13,7 @@ Chạy trong thư mục dự án trên Windows. Lệnh đầu liệt kê toàn b
 
 Các số **1–32** theo thứ tự trong catalog của ShindouAris. Trong đó **24 mục** có thể chọn. **Mục 33** là lớp hiển thị tốc độ trên điện thoại, cho phép chọn VIETMAP LIVE hoặc Waze Mod. Muốn dùng cấu hình giao diện và điều hướng kèm tốc độ, nhấn Enter. Các mục mặc định là 1 (120 Hz), 9 (ghim xanh), 13 (màn hình tùy chỉnh), 21 (đóng bảng nhạc), 29 (số lượt đánh giá trong tìm kiếm khi dẫn đường), 30 (âm báo quá tốc độ), 32 (nút thu phóng) và 33. Sau khi cài, bật 120 Hz trong **Customization** nếu cần. Để tự chọn, nhập các số cách nhau bằng dấu phẩy. Cũng có thể truyền số hoặc tên Morphe trực tiếp, ví dụ:
 
-Để build toàn bộ patch không cần microG, dùng `-FullGms`. Tùy chọn này tự chọn các patch upstream không liên quan đến microG và mục 33 cho đồng hồ. Android Auto và Follow playing media được đưa vào APK, nhưng cần component manifest được Android đăng ký trước khi mount nên cần kiểm tra riêng trên thiết bị.
+Để build các patch tương thích với module GMS gốc, dùng `-FullGms`. Tùy chọn này tự chọn các patch tương thích và mục 33 cho đồng hồ. Android Auto Car App Library và Follow playing media cần dịch vụ được đăng ký trong manifest khi cài APK.
 
 ```powershell
 .\kernelsu\Build-MapsModule.ps1 -StockApk .\maps-stock.apk -FullGms
@@ -30,7 +30,7 @@ Module mount APK sau khi Android đã đăng ký gói Maps gốc. Menu ghi lý d
 | 3, 4 | Chuyển sang microG. Cấu hình này giữ Google Play Services gốc. |
 | 11, 12 | Đổi tên ứng dụng hoặc tên gói không phù hợp với module mount gói Maps gốc. |
 
-Một số lựa chọn chỉ có tác dụng trong phạm vi manifest gốc. Ví dụ, **Legacy icon** có thể đổi ảnh khi mở ứng dụng, còn launcher vẫn dùng khai báo biểu tượng gốc. **Android Auto Car App Library** và **Follow playing media** được patch vào APK khi dùng `-FullGms`, nhưng Android cần đăng ký service mới trước khi module mount. **Any media app** phụ thuộc quyền nhìn thấy ứng dụng nhạc. **Offline saved places** có thể dùng màn hình lưu địa điểm, còn Timeline tự động cần dịch vụ nền. **Remove telemetry** áp dụng phần sửa mã, còn các khai báo trong manifest giữ giá trị gốc.
+Một số lựa chọn chỉ có tác dụng trong phạm vi manifest gốc. Ví dụ, **Legacy icon** có thể đổi ảnh khi mở ứng dụng, còn launcher vẫn dùng khai báo biểu tượng gốc. Chọn đầu ra APK MicroG-RE để dùng **Android Auto Car App Library** hoặc **Follow playing media**. **Any media app** phụ thuộc quyền nhìn thấy ứng dụng nhạc. **Offline saved places** có thể dùng màn hình lưu địa điểm, còn Timeline tự động cần dịch vụ nền. **Remove telemetry** áp dụng phần sửa mã, còn các khai báo trong manifest giữ giá trị gốc.
 
 Để build trong workspace mới, đặt bundle phát hành v1.13.0 tại `build/shindou-1.13.0.mpp`, Morphe Desktop 2.6.3 tại `build/morphe-desktop-2.6.3-all.jar`, và checkout tag v1.13.0 tại `build/shindou`. Dùng JDK 21, Android Build Tools 35, và APK Maps gốc có chữ ký Google. Mục 33 dùng thêm Kotlin compiler và Android Platform 35. Workspace hiện tại đã có đủ các tệp này. [Bundle ShindouAris](https://github.com/ShindouAris/morphe-patches/releases/tag/v1.13.0) · [Morphe Desktop](https://github.com/MorpheApp/morphe-desktop/releases/tag/v2.6.3) · [Mô tả từng patch](https://github.com/ShindouAris/morphe-patches/blob/v1.13.0/PATCHES.md)
 

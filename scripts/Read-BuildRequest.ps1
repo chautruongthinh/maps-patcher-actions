@@ -1,0 +1,60 @@
+param(
+    [Parameter(Mandatory)][string]$EventPath
+)
+
+$ErrorActionPreference = 'Stop'
+$event = Get-Content -LiteralPath $EventPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$sections = @{}
+foreach ($section in [regex]::Matches($event.issue.body, '(?ms)^### (?<name>[^\r\n]+)\r?\n(?<value>.*?)(?=^### |\z)')) {
+    $name = $section.Groups['name'].Value.Trim()
+    if ($sections.ContainsKey($name)) { throw "Mục bị lặp trong biểu mẫu: $name" }
+    $value = $section.Groups['value'].Value.Trim()
+    if ($value -ne '_No response_') { $sections[$name] = $value }
+}
+
+function Get-CheckedItems([string]$Section) {
+    foreach ($match in [regex]::Matches($sections[$Section] ?? '', '(?mi)^- \[x\] ([^\r\n]+)')) {
+        $match.Groups[1].Value.Trim()
+    }
+}
+
+$output = switch ($sections['Đầu ra']) {
+    'Module KernelSU' { 'kernelsu' }
+    'Module KernelSU và phát hành bản cập nhật' { 'kernelsu' }
+    'APK MicroG-RE' { 'microg' }
+    default { throw 'Chọn Module KernelSU hoặc APK MicroG-RE ở mục Đầu ra.' }
+}
+$patches = @(Get-CheckedItems 'Patch dùng chung')
+$root = @(Get-CheckedItems 'Patch cho KernelSU')
+$apk = @(Get-CheckedItems 'Patch cho APK MicroG-RE')
+if ($output -eq 'kernelsu' -and ($apk.Count -or $sections['Tên gói APK'] -or $sections['Tên hiển thị APK'])) {
+    throw 'Bỏ chọn nhóm patch APK MicroG-RE và để trống các mục dành cho APK khi build KernelSU.'
+}
+if ($output -eq 'microg' -and $root.Count) { throw 'Bỏ chọn Phone speed overlay trong nhóm KernelSU khi build APK.' }
+
+$repository = $sections['Repo patch']
+if (!$repository) { $repository = 'ShindouAris/morphe-patches' }
+$repository = $repository -replace '^https://github\.com/', '' -replace '(?:\.git)?/?$', ''
+if ($repository -notmatch '^[\w.-]+/[\w.-]+$') { throw 'Repo patch phải có dạng owner/repo hoặc URL GitHub.' }
+$tag = $sections['Tag nguồn']
+if ($tag -and $tag -notmatch '^[A-Za-z0-9.+_-]+$') { throw 'Tag nguồn không hợp lệ.' }
+$publish = $sections['Đầu ra'] -eq 'Module KernelSU và phát hành bản cập nhật'
+if ($publish -and $tag) { throw 'Để trống Tag nguồn khi phát hành để lấy bản ổn định mới nhất.' }
+
+$patches += $root + $apk
+$patches += @($sections['Patch bổ sung'] -split ',' | ForEach-Object Trim | Where-Object { $_ })
+$selected = ($patches | Select-Object -Unique) -join ','
+$result = [ordered]@{
+    output = $output
+    publish = $publish.ToString().ToLowerInvariant()
+    patch_repository = $repository
+    patch_tag = $tag
+    root_patches = if ($output -eq 'kernelsu') { $selected }
+    apk_patches = if ($output -eq 'microg') { $selected }
+    apk_package = $sections['Tên gói APK']
+    apk_name = $sections['Tên hiển thị APK']
+}
+foreach ($item in $result.GetEnumerator()) {
+    if ($item.Value -match '[\x00-\x1f\x7f]') { throw "Mục $($item.Key) phải nằm trên một dòng." }
+}
+$result

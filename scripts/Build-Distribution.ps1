@@ -52,6 +52,9 @@ if ($Mode -eq 'KernelSU' -and !$PatchNames.Trim() -and $overlay -in $blocked) {
 }
 $selected = @(@($requested) + $required | Select-Object -Unique)
 if (!$selected.Count) { throw 'Choose at least one patch.' }
+if ($Mode -eq 'KernelSU' -and 'Android Auto Car App Library' -in $selected) {
+    throw 'Android Auto Car App Library needs MapsCarAppService in the installed manifest. Choose the MicroG-RE APK output.'
+}
 $unsupported = @($selected | Where-Object { $_ -in $blocked -or ($_ -ne $overlay -and $_ -notin $catalog.name) })
 if ($unsupported.Count) { throw "Unavailable for this source or output: $($unsupported -join ', ')" }
 

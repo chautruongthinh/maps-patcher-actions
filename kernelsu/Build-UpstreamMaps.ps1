@@ -15,6 +15,8 @@ $blocked = @{
     'Add original microG support' = 'requires microG'
     'Change package name' = 'the module mounts the original Maps package'
     'Change app name' = 'Android reads the label from the installed manifest'
+    'Android Auto Car App Library' = 'requires registering MapsCarAppService when Android installs the APK; choose the MicroG-RE APK'
+    'Follow playing media' = 'requires a service in the installed manifest'
 }
 $catalog += 'Phone speed overlay'
 $defaults = '120 refresh rate','Blue pin','Customization screen','Media panel can be closed','Review counts in navigation search','Speeding chime','Zoom controls in navigation','Phone speed overlay'
@@ -22,7 +24,7 @@ if ($ChoosePatches -or $ListPatches) {
     Write-Host "Google Maps $version | source v$($metadata.version) (1-$($catalog.Count)) | KernelSU add-on (33)"
     for ($i = 0; $i -lt $catalog.Count; $i++) {
         $name = $catalog[$i]
-        $status = if ($blocked.ContainsKey($name)) { " [unavailable: $($blocked[$name])]" } elseif ($name -in $defaults) { ' [default]' } else { '' }
+        $status = if ($OutputMode -eq 'KernelSU' -and $blocked.ContainsKey($name)) { " [unavailable: $($blocked[$name])]" } elseif ($name -in $defaults) { ' [default]' } else { '' }
         Write-Host ('{0,2}. {1}{2}' -f ($i+1), $name, $status)
     }
     if ($ListPatches) { return }

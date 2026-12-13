@@ -12,6 +12,12 @@ on:
         type: string
       root_patches:
         type: string
+      apk_patches:
+        type: string
+      apk_package:
+        type: string
+      apk_name:
+        type: string
       module_version:
         type: string
       module_version_code:
