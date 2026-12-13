@@ -16,33 +16,28 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/MapsPatchCatalog.ps1"
 $release = Get-Content -LiteralPath $ReleaseFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $expectedVersion = '26.44.06.1006895251'
 $metadata = Get-Content -LiteralPath (Join-Path $release.Directory 'patches-list.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$catalog = @($metadata.patches | Where-Object {
-    $_.compatiblePackages | Where-Object {
-        $_.packageName -eq 'com.google.android.apps.maps' -and (!$_.targets -or $expectedVersion -in $_.targets.version)
-    }
-})
+$catalog = @(Get-CompatibleMapsPatch $metadata $expectedVersion)
 if (!$catalog.Count) { throw "This source has no Google Maps $expectedVersion patches." }
 
-$blocked = @('Add original microG support','Bypass Play Services checks')
+$policy = Get-MapsPatchPolicy
+$blocked = $policy.AlwaysBlocked
 if ($Mode -eq 'KernelSU') {
-    $blocked += 'Add microG-RE support','Change package name','Change app name','Remove permissions',
-        'Follow playing media','Android Auto Car App Library'
+    $blocked += $policy.RequiredApk + $policy.ApkOnly
 }
-$overlay = 'Phone speed overlay'
-$testedOverlayBundles = '6B7E1CA5BEF3F0A4EF39CE5ADDA2AF31DF0CAC35C8CD84D0353800A00AF55267',
-    '6BCB4340D3A40BC3CB3C4C8D3B44D62C8775FA75C3C8C261AABDE0209408F1B9'
+$overlay = $policy.PhoneOverlay
 # Keep the speed overlay in automatic ShindouAris updates. If an upstream API
 # changes, compilation or patch validation will fail before publication.
 $upstreamUpdate = $UpdateJsonUrl -and $release.Repository -eq 'ShindouAris/morphe-patches'
-if ($Mode -ne 'KernelSU' -or (!$upstreamUpdate -and $release.SHA256 -notin $testedOverlayBundles)) {
+if ($Mode -ne 'KernelSU' -or (!$upstreamUpdate -and $release.SHA256 -notin $policy.TestedOverlayBundles)) {
     $blocked += $overlay
 }
 
 $required = @()
-if ($Mode -eq 'APK') { $required = 'Add microG-RE support','Change package name' }
+if ($Mode -eq 'APK') { $required = $policy.RequiredApk }
 $requested = if ($PatchNames.Trim()) { @($PatchNames -split ',' | ForEach-Object Trim | Where-Object { $_ }) }
     else { @($catalog | Where-Object { $_.default -or ($Mode -eq 'APK' -and $_.name -eq 'Android Auto Car App Library') } |
             Where-Object { $_.name -notin $blocked } | ForEach-Object name) }

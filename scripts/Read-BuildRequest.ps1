@@ -22,7 +22,8 @@ $output = switch ($sections['Đầu ra']) {
     'Module KernelSU' { 'kernelsu' }
     'Module KernelSU và phát hành bản cập nhật' { 'kernelsu' }
     'APK MicroG-RE' { 'microg' }
-    default { throw 'Chọn Module KernelSU hoặc APK MicroG-RE ở mục Đầu ra.' }
+    'Cả module KernelSU và APK MicroG-RE' { 'both' }
+    default { throw 'Chọn loại tệp muốn build ở mục Đầu ra.' }
 }
 $patches = @(Get-CheckedItems 'Patch dùng chung')
 $root = @(Get-CheckedItems 'Patch cho KernelSU')
@@ -41,16 +42,13 @@ if ($tag -and $tag -notmatch '^[A-Za-z0-9.+_-]+$') { throw 'Tag nguồn không h
 $publish = $sections['Đầu ra'] -eq 'Module KernelSU và phát hành bản cập nhật'
 if ($publish -and $tag) { throw 'Để trống Tag nguồn khi phát hành để lấy bản ổn định mới nhất.' }
 
-$patches += $root + $apk
-$patches += @($sections['Patch bổ sung'] -split ',' | ForEach-Object Trim | Where-Object { $_ })
-$selected = ($patches | Select-Object -Unique) -join ','
 $result = [ordered]@{
     output = $output
     publish = $publish.ToString().ToLowerInvariant()
     patch_repository = $repository
     patch_tag = $tag
-    root_patches = if ($output -eq 'kernelsu') { $selected }
-    apk_patches = if ($output -eq 'microg') { $selected }
+    root_patches = if ($output -ne 'microg') { (($patches + $root) | Select-Object -Unique) -join ',' }
+    apk_patches = if ($output -ne 'kernelsu') { (($patches + $apk) | Select-Object -Unique) -join ',' }
     apk_package = $sections['Tên gói APK']
     apk_name = $sections['Tên hiển thị APK']
 }

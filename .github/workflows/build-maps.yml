@@ -33,32 +33,6 @@ on:
         required: false
       APK_KEY_PASSWORD:
         required: false
-  workflow_dispatch:
-    inputs:
-      output:
-        description: "Đầu ra"
-        type: choice
-        options: [both, kernelsu, microg]
-        default: both
-      patch_repository:
-        description: "Repo patch GitHub"
-        default: ShindouAris/morphe-patches
-        type: string
-      patch_tag:
-        description: "Tag phát hành. Để trống để lấy bản mới nhất"
-        type: string
-      root_patches:
-        description: "Tên patch KernelSU, cách nhau bằng dấu phẩy. Trống dùng mặc định"
-        type: string
-      apk_patches:
-        description: "Tên patch APK, cách nhau bằng dấu phẩy. Trống dùng mặc định"
-        type: string
-      apk_package:
-        description: "Tên gói APK MicroG-RE (tùy chọn)"
-        type: string
-      apk_name:
-        description: "Tên hiển thị APK (tùy chọn)"
-        type: string
 
 permissions:
   contents: read

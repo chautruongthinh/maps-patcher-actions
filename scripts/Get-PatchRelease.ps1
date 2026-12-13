@@ -1,7 +1,8 @@
 param(
     [string]$Repository = 'ShindouAris/morphe-patches',
     [string]$Tag,
-    [string]$OutputDirectory = 'build/source'
+    [string]$OutputDirectory = 'build/source',
+    [switch]$CatalogOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,6 +21,17 @@ $release = Invoke-RestMethod -Uri $endpoint -Headers $headers -UserAgent 'Maps-P
 $assets = @($release.assets | Where-Object name -Like '*.mpp')
 if ($assets.Count -ne 1) {
     throw 'Choose a release that publishes one Morphe .mpp bundle.'
+}
+if ($CatalogOnly) {
+    $ref = [Uri]::EscapeDataString($release.tag_name)
+    $catalog = Invoke-RestMethod -Uri "https://raw.githubusercontent.com/$Repository/$ref/patches-list.json" -TimeoutSec 60
+    if ($catalog -is [string]) { $catalog = $catalog | ConvertFrom-Json }
+    return @{
+        Repository = $Repository
+        Tag = $release.tag_name
+        SHA256 = $assets[0].digest -replace '^sha256:', ''
+        Catalog = $catalog
+    }
 }
 $root = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($OutputDirectory)).FullName
 $archive = Join-Path $root 'source.zip'
