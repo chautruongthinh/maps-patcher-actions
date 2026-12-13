@@ -39,10 +39,10 @@ jobs:
 
   build:
     needs: selection
-    if: needs.selection.outputs.publish != 'true'
+    if: needs.selection.outputs.publish != 'true' || needs.selection.outputs.output == 'both'
     uses: ./.github/workflows/build-maps.yml
     with:
-      output: ${{ needs.selection.outputs.output }}
+      output: ${{ needs.selection.outputs.publish == 'true' && 'microg' || needs.selection.outputs.output }}
       patch_repository: ${{ needs.selection.outputs.patch_repository }}
       patch_tag: ${{ needs.selection.outputs.patch_tag }}
       root_patches: ${{ needs.selection.outputs.root_patches }}

@@ -61,7 +61,7 @@ jobs:
               Write-Warning 'KernelSU needs a public HTTPS release feed. Skipping this schedule run.'
               return
             }
-            throw 'KernelSU needs a public HTTPS release feed. The current GitHub repository is private.'
+            throw 'Repo đang private nên KernelSU không tải được bản cập nhật. Cần chuyển repo sang public để phát hành, hoặc chọn Module KernelSU (chỉ build ZIP) để lấy artifact.'
           }
           $source = if ($env:SOURCE_REPO) { $env:SOURCE_REPO } else { 'ShindouAris/morphe-patches' }
           $patches = $env:ROOT_PATCHES
@@ -143,3 +143,4 @@ jobs:
           $zip = Get-ChildItem -LiteralPath module -Filter '*.zip' -File
           if (@($zip).Count -ne 1) { throw 'Expected exactly one KernelSU ZIP.' }
           ./scripts/Publish-KernelSuRelease.ps1 -ModuleZip $zip.FullName -ReleaseRepository $env:MODULE_RELEASE_REPO -SourceRepository $env:SOURCE_REPO -SourceTag $env:SOURCE_TAG -SourceReleaseId $env:SOURCE_ID -SourcePatches $env:SOURCE_PATCHES
+          "[Tải bản cập nhật KernelSU](https://github.com/$env:MODULE_RELEASE_REPO/releases/latest)" >> $env:GITHUB_STEP_SUMMARY

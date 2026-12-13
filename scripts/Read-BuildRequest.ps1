@@ -21,6 +21,7 @@ function Get-CheckedItems([string]$Section) {
 $output = switch ($sections['Đầu ra']) {
     'Module KernelSU' { 'kernelsu' }
     'Module KernelSU và phát hành bản cập nhật' { 'kernelsu' }
+    'Module KernelSU (chỉ build ZIP)' { 'kernelsu' }
     'APK MicroG-RE' { 'microg' }
     'Cả module KernelSU và APK MicroG-RE' { 'both' }
     default { throw 'Chọn loại tệp muốn build ở mục Đầu ra.' }
@@ -39,7 +40,7 @@ $repository = $repository -replace '^https://github\.com/', '' -replace '(?:\.gi
 if ($repository -notmatch '^[\w.-]+/[\w.-]+$') { throw 'Repo patch phải có dạng owner/repo hoặc URL GitHub.' }
 $tag = $sections['Tag nguồn']
 if ($tag -and $tag -notmatch '^[A-Za-z0-9.+_-]+$') { throw 'Tag nguồn không hợp lệ.' }
-$publish = $sections['Đầu ra'] -eq 'Module KernelSU và phát hành bản cập nhật'
+$publish = $output -ne 'microg' -and $sections['Đầu ra'] -ne 'Module KernelSU (chỉ build ZIP)'
 if ($publish -and $tag) { throw 'Để trống Tag nguồn khi phát hành để lấy bản ổn định mới nhất.' }
 
 $result = [ordered]@{

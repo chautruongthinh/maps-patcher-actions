@@ -1,16 +1,18 @@
 name: Chọn patch và build Maps
-description: Tick patch cho Google Maps 26.44 và tạo APK MicroG-RE hoặc module KernelSU.
+description: Tick patch cho Google Maps 26.44, tạo APK MicroG-RE hoặc phát hành bản cập nhật KernelSU.
 title: "[Build Maps] "
 body:
   - type: dropdown
     id: output
     attributes:
       label: Đầu ra
+      description: Các lựa chọn có module KernelSU sẽ tự phát hành lên Releases. Chế độ chỉ build ZIP lưu tệp trong Artifacts.
       options:
         - Module KernelSU
-        - Module KernelSU và phát hành bản cập nhật
         - APK MicroG-RE
         - Cả module KernelSU và APK MicroG-RE
+        - Module KernelSU (chỉ build ZIP)
+      default: 0
     validations:
       required: true
   # BEGIN PATCH OPTIONS
@@ -72,7 +74,7 @@ body:
     id: tag
     attributes:
       label: Tag nguồn
-      description: Để trống để dùng bản ổn định mới nhất.
+      description: Để trống khi phát hành KernelSU. Dùng tag cụ thể cho bản APK hoặc ZIP thử.
       placeholder: v1.14.1
       # BEGIN PATCH TAG
       # END PATCH TAG
