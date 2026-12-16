@@ -46,6 +46,13 @@ body:
         - label: "Trim account menu"
         - label: "Zoom controls in navigation"
   - type: checkboxes
+    id: root
+    attributes:
+      label: Patch cho KernelSU
+      description: Đồng hồ tốc độ VIETMAP LIVE hoặc Waze Mod trên màn hình điện thoại.
+      options:
+        - label: "Phone speed overlay"
+  - type: checkboxes
     id: apk
     attributes:
       label: Patch cho APK MicroG-RE
