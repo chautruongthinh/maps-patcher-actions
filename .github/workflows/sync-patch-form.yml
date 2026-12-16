@@ -1,6 +1,8 @@
 name: Làm mới các ô chọn patch
 
 on:
+  schedule:
+    - cron: "37 */2 * * *"
   workflow_dispatch:
     inputs:
       repository:

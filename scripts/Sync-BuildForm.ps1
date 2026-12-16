@@ -14,7 +14,9 @@ $names = @(Get-CompatibleMapsPatch $release.Catalog $version | ForEach-Object na
 if (!$names.Count) { throw "Nguồn này không có patch cho Google Maps $version." }
 $common = @($names | Where-Object { $_ -notin ($policy.AlwaysBlocked + $policy.RequiredApk + $policy.ApkOnly + $policy.PhoneOverlay) })
 $apk = @($names | Where-Object { $_ -in $policy.ApkOnly })
-$root = @($policy.PhoneOverlay | Where-Object { $release.SHA256 -in $policy.TestedOverlayBundles })
+$root = @($policy.PhoneOverlay | Where-Object {
+    $release.Repository -eq 'ShindouAris/morphe-patches' -or $release.SHA256 -in $policy.TestedOverlayBundles
+})
 
 function Format-Checkboxes([string]$Id, [string]$Label, [string]$Description, [string[]]$Choices) {
     if (!$Choices.Count) { return }
