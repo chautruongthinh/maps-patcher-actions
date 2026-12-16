@@ -9,7 +9,7 @@ $catalog = @(foreach ($patch in $metadata.patches) {
         $patch.name
     }
 })
-if ((!$AllowCustomSource -and $metadata.version -ne '1.13.0') -or !$catalog.Count) { throw 'The selected source has no compatible Google Maps patches.' }
+if ((!$AllowCustomSource -and $metadata.version -notin '1.13.0','1.14.1','1.17.0') -or !$catalog.Count) { throw 'The selected source has no compatible Google Maps patches.' }
 $blocked = @{
     'Add microG-RE support' = 'requires microG-RE'
     'Add original microG support' = 'requires microG'
@@ -56,11 +56,16 @@ if ('Phone speed overlay' -in $selectedNames -and 'Customization screen' -notin 
 }
 $selected = @($catalog | Where-Object { $_ -in $selectedNames })
 if (!$selected.Count) { throw 'Select at least one patch.' }
-$bundle = if ($PatchBundle) { (Resolve-Path -LiteralPath $PatchBundle).Path } else { "$build/shindou-1.13.0.mpp" }
-if (!$AllowCustomSource -and (Get-FileHash -LiteralPath $bundle).Hash -ne '6B7E1CA5BEF3F0A4EF39CE5ADDA2AF31DF0CAC35C8CD84D0353800A00AF55267') {
-    throw 'Use the original ShindouAris v1.13.0 release bundle, or enable custom source mode.'
+$bundle = if ($PatchBundle) { (Resolve-Path -LiteralPath $PatchBundle).Path } else { "$build/shindou-$($metadata.version).mpp" }
+$knownBundles = @{
+    '1.13.0' = '6B7E1CA5BEF3F0A4EF39CE5ADDA2AF31DF0CAC35C8CD84D0353800A00AF55267'
+    '1.14.1' = '6BCB4340D3A40BC3CB3C4C8D3B44D62C8775FA75C3C8C261AABDE0209408F1B9'
+    '1.17.0' = 'E9B637EE343FD261670814CD433682D76196F474DE5CAC4DEA96CD98DEB385C5'
 }
-if (!$DesktopJar) { $DesktopJar = "$build/morphe-desktop-2.6.3-all.jar" }
+if (!$AllowCustomSource -and $knownBundles[$metadata.version] -and (Get-FileHash -LiteralPath $bundle).Hash -ne $knownBundles[$metadata.version]) {
+    throw "Use the original ShindouAris v$($metadata.version) release bundle, or enable custom source mode."
+}
+if (!$DesktopJar) { $DesktopJar = "$build/morphe-desktop-2.7.0-all.jar" }
 $desktop = (Resolve-Path -LiteralPath $DesktopJar).Path
 $jdks = @(Get-ChildItem $build -Directory -Filter 'jdk-21*' | Sort-Object Name -Descending | ForEach-Object FullName)
 $jdkPath = Resolve-ToolDirectory Jdk $Jdk ($jdks + @($env:JAVA_HOME)) 'bin/javac.exe'

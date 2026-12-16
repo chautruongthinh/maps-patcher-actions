@@ -43,12 +43,12 @@ $requested = if ($PatchNames.Trim()) { @($PatchNames -split ',' | ForEach-Object
             Where-Object { $_.name -notin $blocked } | ForEach-Object name) }
 if (!$PatchNames.Trim() -and $overlay -notin $blocked) { $requested = @($requested) + $overlay }
 if ($Mode -eq 'KernelSU' -and !$PatchNames.Trim() -and $overlay -in $blocked) {
-    Write-Warning 'Phone speed overlay is available for ShindouAris v1.13.0 and v1.14.1.'
+    Write-Warning 'Phone speed overlay is available for the tested ShindouAris 1.13.0, 1.14.1 and 1.17.0 bundles.'
 }
 $selected = @(@($requested) + $required | Select-Object -Unique)
 if (!$selected.Count) { throw 'Choose at least one patch.' }
 if ($Mode -eq 'KernelSU' -and 'Android Auto Car App Library' -in $selected) {
-    throw 'Android Auto Car App Library needs MapsCarAppService in the installed manifest. Choose the MicroG-RE APK output.'
+        throw 'Android Auto Car App Library needs MapsCarAppService in the installed manifest. Choose the MicroG-RE APK output.'
 }
 $unsupported = @($selected | Where-Object { $_ -in $blocked -or ($_ -ne $overlay -and $_ -notin $catalog.name) })
 if ($unsupported.Count) { throw "Unavailable for this source or output: $($unsupported -join ', ')" }

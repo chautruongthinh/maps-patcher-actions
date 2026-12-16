@@ -6,8 +6,10 @@ function New-MapsExtension([switch]$IsolateSpeedClasses, [switch]$IncludeMediaPa
         if ($LASTEXITCODE) { throw "AIDL failed for $($file.Name)." }
     }
     $car = "$source/extensions/extension/src/main/java/org/ungoogled/car"
+    $ui = "$source/extensions/extension/src/main/java/org/ungoogled/ui"
     $sources = @(foreach ($name in 'MapsViews','OverlayPlacement','OverlaySettings','SpeedLimitSign','VietmapWidgetReader',
             'WazeAlertRail','WazeData','WazeModClient','WazeOverlayIcons','WazeSpeedometer') { "$car/$name.java" })
+    $sources += "$ui/Vi.java"
     $overlayJava = if ($IsolateSpeedClasses) { "$PSScriptRoot/overlay/java/org/ungoogled/car" } else { "$PSScriptRoot/overlay/java" }
     $sources += (Get-ChildItem -Recurse $overlayJava,"$generated" -Filter '*.java').FullName
     if ($IncludeMediaPanel) { $sources += "$car/../ui/MediaPanel.java" }

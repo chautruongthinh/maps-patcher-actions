@@ -83,7 +83,7 @@ jobs:
             & "$sdk/cmdline-tools/latest/bin/sdkmanager.bat" 'build-tools;35.0.0' 'platforms;android-35'
             if ($LASTEXITCODE) { throw 'Android SDK installation failed.' }
           }
-          Invoke-WebRequest -Uri 'https://github.com/MorpheApp/morphe-desktop/releases/download/v2.6.3/morphe-desktop-2.6.3-all.jar' -OutFile build/morphe-desktop-2.6.3-all.jar -TimeoutSec 180
+          Invoke-WebRequest -Uri 'https://github.com/MorpheApp/morphe-desktop/releases/download/v2.7.0/morphe-desktop-2.7.0-all.jar' -OutFile build/morphe-desktop-2.7.0-all.jar -TimeoutSec 180
       - name: Prepare Kotlin compiler
         if: matrix.output == 'kernelsu'
         run: |
@@ -103,7 +103,7 @@ jobs:
           $isApk = $env:BUILD_OUTPUT -eq 'microg'
           $mode = if ($isApk) { 'APK' } else { 'KernelSU' }
           $names = if ($isApk) { $env:APK_PATCHES } else { $env:ROOT_PATCHES }
-          ./scripts/Build-Distribution.ps1 -Mode $mode -StockApk build/maps-stock.apk -ReleaseFile build/source/release.json -PatchNames $names -PackageName $env:APK_PACKAGE -AppName $env:APK_NAME -ModuleVersion $env:MODULE_VERSION -ModuleVersionCode ([int]$env:MODULE_VERSION_CODE) -UpdateJsonUrl $env:MODULE_UPDATE_URL
+          ./scripts/Build-Distribution.ps1 -Mode $mode -StockApk build/maps-stock.apk -ReleaseFile build/source/release.json -PatchNames $names -PackageName $env:APK_PACKAGE -AppName $env:APK_NAME -DesktopJar build/morphe-desktop-2.7.0-all.jar -ModuleVersion $env:MODULE_VERSION -ModuleVersionCode ([int]$env:MODULE_VERSION_CODE) -UpdateJsonUrl $env:MODULE_UPDATE_URL
       - uses: actions/upload-artifact@v6
         if: matrix.output == 'kernelsu'
         with:

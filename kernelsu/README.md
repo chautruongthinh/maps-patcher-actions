@@ -1,6 +1,6 @@
 # Maps Speed cho KernelSU
 
-Module dùng Google Play Services chính thức. Với **Maps 26.44.06.1006895251**, script đọc danh sách 32 patch từ ShindouAris v1.13.0 và áp dụng các mục đã chọn bằng bundle phát hành của upstream. Với **26.49.00.1032234246** và **26.50.00.1037654286**, script dùng bốn bản chuyển riêng ở phần dưới.
+Module dùng Google Play Services chính thức. Với **Maps 26.44.06.1006895251**, script đọc catalog và bundle ShindouAris v1.17.0, sau đó áp dụng các mục đã chọn. Với **26.49.00.1032234246** và **26.50.00.1037654286**, script dùng bốn bản chuyển riêng ở phần dưới.
 
 ## Chọn patch upstream trên Maps 26.44
 
@@ -32,7 +32,7 @@ Module mount APK sau khi Android đã đăng ký gói Maps gốc. Menu ghi lý d
 
 Một số lựa chọn chỉ có tác dụng trong phạm vi manifest gốc. Ví dụ, **Legacy icon** có thể đổi ảnh khi mở ứng dụng, còn launcher vẫn dùng khai báo biểu tượng gốc. Chọn đầu ra APK MicroG-RE để dùng **Android Auto Car App Library** hoặc **Follow playing media**. **Any media app** phụ thuộc quyền nhìn thấy ứng dụng nhạc. **Offline saved places** có thể dùng màn hình lưu địa điểm, còn Timeline tự động cần dịch vụ nền. **Remove telemetry** áp dụng phần sửa mã, còn các khai báo trong manifest giữ giá trị gốc.
 
-Để build trong workspace mới, đặt bundle phát hành v1.13.0 tại `build/shindou-1.13.0.mpp`, Morphe Desktop 2.6.3 tại `build/morphe-desktop-2.6.3-all.jar`, và checkout tag v1.13.0 tại `build/shindou`. Dùng JDK 21, Android Build Tools 35, và APK Maps gốc có chữ ký Google. Mục 33 dùng thêm Kotlin compiler và Android Platform 35. Workspace hiện tại đã có đủ các tệp này. [Bundle ShindouAris](https://github.com/ShindouAris/morphe-patches/releases/tag/v1.13.0) · [Morphe Desktop](https://github.com/MorpheApp/morphe-desktop/releases/tag/v2.6.3) · [Mô tả từng patch](https://github.com/ShindouAris/morphe-patches/blob/v1.13.0/PATCHES.md)
+Để build trong workspace mới, đặt bundle phát hành v1.17.0 tại `build/shindou-1.17.0.mpp`, Morphe Desktop 2.7.0 tại `build/morphe-desktop-2.7.0-all.jar`, và checkout tag v1.17.0 tại `build/shindou`. Dùng JDK 21, Android Build Tools 35, và APK Maps gốc có chữ ký Google. Mục 33 dùng thêm Kotlin compiler và Android Platform 35. [Bundle ShindouAris](https://github.com/ShindouAris/morphe-patches/releases/tag/v1.17.0) · [Morphe Desktop](https://github.com/MorpheApp/morphe-desktop/releases/tag/v2.7.0) · [Mô tả từng patch](https://github.com/ShindouAris/morphe-patches/blob/v1.17.0/PATCHES.md)
 
 ZIP nằm trong `dist` và có số của các mục đã chọn trong tên. ZIP build sẵn 26.44 dùng APK standalone trong `build`. KernelSU đối chiếu SHA-256 với `base.apk` trên máy trước khi mount. Nếu bản cài từ Play Store có cùng phiên bản nhưng khác SHA-256, hãy build từ `base.apk` gốc của máy theo hướng dẫn `adb pull` bên dưới. Giữ các split đi kèm nếu máy dùng bản phân tách.
 
@@ -89,14 +89,14 @@ Trong workspace hiện tại, `build/maps-stock.apk` là bản 26.50. Để buil
 
 Script tìm JDK 21, Kotlin compiler, Morphe Desktop, SDK và source ShindouAris trong thư mục `build`. Nếu dùng JDK hoặc SDK ở nơi khác, có thể truyền trực tiếp `-Jdk`, `-AndroidPlatform`, `-AndroidBuildTools` hoặc đặt `JAVA_HOME` và `ANDROID_HOME`.
 
-Khi chuẩn bị workspace mới cho Maps 26.49 hoặc 26.50, cần JDK 21, Kotlin compiler 2.3.21, Morphe Desktop 1.20.0, Android SDK Platform 35 và Android Build Tools 35.0.0. Lệnh `git clone` bên dưới lấy source lần đầu. Khi đã có checkout của tag v1.13.0 trong `build/shindou`, cả menu và bước build đều đọc mã commit trực tiếp từ tệp `.git/HEAD`.
+Khi chuẩn bị workspace mới cho Maps 26.49 hoặc 26.50, cần JDK 21, Kotlin compiler 2.3.21, Morphe Desktop 2.7.0, Android SDK Platform 35 và Android Build Tools 35.0.0. Lệnh `git clone` bên dưới lấy source lần đầu. Khi đã có checkout của tag v1.17.0 trong `build/shindou`, cả menu và bước build đều đọc mã commit trực tiếp từ tệp `.git/HEAD`.
 
 ```powershell
-git clone --depth 1 --branch v1.13.0 https://github.com/ShindouAris/morphe-patches.git build/shindou
+git clone --depth 1 --branch v1.17.0 https://github.com/ShindouAris/morphe-patches.git build/shindou
 $base = (adb shell pm path --user 0 com.google.android.apps.maps | Select-Object -First 1).Trim() -replace '^package:', ''
 adb pull $base .\maps-from-device.apk
 ```
 
 Tắt module và khởi động lại trước khi lấy APK gốc. Nếu đã có checkout đúng tag thì bỏ qua lệnh clone. Script biên dịch trình đọc widget, Data API AIDL và giao diện từ source, áp dụng bản vá, kiểm tra manifest, rồi xuất ZIP vào `dist`.
 
-Mã trong `overlay/java` điều chỉnh `PhoneSpeedLimit`, `VietmapWidget` và `WazeModSource` từ ShindouAris, thêm `SourcePanel` để thực hiện luồng cấp quyền trong Activity gốc của Maps. Các mã và tài nguyên còn lại được đọc từ checkout upstream. Bản ZIP kèm LICENSE và NOTICE của upstream. [Source ShindouAris v1.13.0](https://github.com/ShindouAris/morphe-patches/tree/v1.13.0)
+Mã trong `overlay/java` điều chỉnh `PhoneSpeedLimit`, `VietmapWidget` và `WazeModSource` từ ShindouAris, thêm `SourcePanel` để thực hiện luồng cấp quyền trong Activity gốc của Maps. Các mã và tài nguyên còn lại được đọc từ checkout upstream. Bản ZIP kèm LICENSE và NOTICE của upstream. [Source ShindouAris v1.17.0](https://github.com/ShindouAris/morphe-patches/tree/v1.17.0)

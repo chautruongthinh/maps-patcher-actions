@@ -278,6 +278,7 @@ public final class PhoneSpeedLimit implements Application.ActivityLifecycleCallb
             private List<Rect> obstacles = Collections.emptyList();
             private boolean attached;
             private float drawUnit;
+            private WazeAlertRail.Layout layout;
 
             Alerts(WazeOverlayIcons icons) {
                 renderer = new WazeAlertRail(icons::alert);
@@ -288,9 +289,12 @@ public final class PhoneSpeedLimit implements Application.ActivityLifecycleCallb
                     hide();
                     return;
                 }
-                float railHeight = railStyle ? WazeAlertRail.HEIGHT : WazeAlertRail.listHeight(alerts.size());
-                float unit = Math.min(density * alertScale / 100f, viewport.height() * 0.65f / railHeight);
-                int width = (int) Math.ceil(WazeAlertRail.WIDTH * unit);
+                layout = railStyle ? WazeAlertRail.Layout.RAIL : WazeAlertRail.Layout.COLUMN;
+                float railWidth = layout.width(alerts.size());
+                float railHeight = layout.height(alerts.size(), true);
+                float unit = Math.min(density * alertScale / 100f,
+                        Math.min(viewport.width() * 0.65f / railWidth, viewport.height() * 0.65f / railHeight));
+                int width = (int) Math.ceil(railWidth * unit);
                 int height = (int) Math.ceil(railHeight * unit);
                 List<Rect> occupied = new ArrayList<>(cards);
                 if (speedBounds != null) occupied.add(speedBounds);
@@ -316,8 +320,10 @@ public final class PhoneSpeedLimit implements Application.ActivityLifecycleCallb
             @Override public void draw(Canvas canvas) {
                 if (alerts.isEmpty()) return;
                 Rect bounds = getBounds();
-                if (railStyle) renderer.draw(canvas, alerts, bounds.left, bounds.top, drawUnit);
-                else renderer.drawList(canvas, alerts, bounds.left, bounds.top, drawUnit);
+                int saved = canvas.save();
+                canvas.translate(bounds.left, bounds.top);
+                renderer.draw(canvas, alerts, layout, drawUnit, true, 0);
+                canvas.restoreToCount(saved);
             }
 
             @Override public void setAlpha(int alpha) { }

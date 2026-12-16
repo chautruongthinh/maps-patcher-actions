@@ -67,8 +67,9 @@ body:
     attributes:
       label: Tag nguồn
       description: Để trống khi phát hành KernelSU. Dùng tag cụ thể khi chỉ build APK.
-      placeholder: v1.14.1
+      placeholder: v1.17.0
       # BEGIN PATCH TAG
+      value: "v1.17.0"
       # END PATCH TAG
   - type: input
     id: app_package

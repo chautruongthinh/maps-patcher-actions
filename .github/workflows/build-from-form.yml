@@ -65,5 +65,6 @@ jobs:
       setup_profile: true
       profile_repository: ${{ needs.selection.outputs.patch_repository }}
       profile_patches: ${{ needs.selection.outputs.root_patches }}
+      profile_tag: ${{ needs.selection.outputs.patch_tag }}
     secrets:
       STOCK_APK_URL: ${{ secrets.STOCK_APK_URL }}

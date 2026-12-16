@@ -33,19 +33,22 @@ if ($UpdateJsonUrl -or $ModuleVersion -or $ModuleVersionCode) {
 $repo = Split-Path $PSScriptRoot
 $build = [IO.Directory]::CreateDirectory((Join-Path $repo 'build')).FullName
 function Assert-ShindouRevision($source) {
-    $expected = 'a67631eff45286d726472a00bf5429587eb859ac'
+    $expected = @(
+        'a67631eff45286d726472a00bf5429587eb859ac',
+        'd3f3fb97aa39e8d382a6f94dca8a63254535ee08'
+    )
     $head = Join-Path $source '.git/HEAD'
     # A checkout of the release tag records the commit directly in HEAD.
     if ((Test-Path -LiteralPath $head -PathType Leaf) -and
-        (Get-Content -LiteralPath $head -Raw).Trim() -eq $expected) { return }
+        (Get-Content -LiteralPath $head -Raw).Trim() -in $expected) { return }
 
     # Git also supports other checkout layouts, including linked worktrees.
     $git = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($git) {
         $revision = & $git.Source -C $source rev-parse HEAD
-        if ($LASTEXITCODE -eq 0 -and $revision -eq $expected) { return }
+        if ($LASTEXITCODE -eq 0 -and $revision -in $expected) { return }
     }
-    throw "Cannot verify ShindouAris v1.13.0 in '$source'. Use a checkout of tag v1.13.0, or make Git available for a branch or linked worktree."
+    throw "Cannot verify a supported ShindouAris release in '$source'. Use tag v1.13.0 or v1.17.0."
 }
 
 function Resolve-ToolDirectory($argument, $value, $candidates, $requiredFile) {
