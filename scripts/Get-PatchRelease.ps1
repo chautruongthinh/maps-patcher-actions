@@ -2,7 +2,8 @@ param(
     [string]$Repository = 'ShindouAris/morphe-patches',
     [string]$Tag,
     [string]$OutputDirectory = 'build/source',
-    [switch]$CatalogOnly
+    [switch]$CatalogOnly,
+    [ValidateSet('stable','dev')][string]$Channel = 'stable'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,12 +13,21 @@ if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
 }
 $endpoint = "https://api.github.com/repos/$Repository/releases"
 if ($Tag) { $endpoint += '/tags/' + [Uri]::EscapeDataString($Tag.Trim()) }
-else { $endpoint += '/latest' }
+elseif ($Channel -eq 'stable') { $endpoint += '/latest' }
 $headers = @{}
 if ($env:GITHUB_RELEASE_READ_TOKEN) {
     $headers.Authorization = "Bearer $env:GITHUB_RELEASE_READ_TOKEN"
 }
-$release = Invoke-RestMethod -Uri $endpoint -Headers $headers -UserAgent 'Maps-Patcher-Actions' -TimeoutSec 60
+if ($Tag -or $Channel -eq 'stable') {
+    $release = Invoke-RestMethod -Uri $endpoint -Headers $headers -UserAgent 'Maps-Patcher-Actions' -TimeoutSec 60
+} else {
+    $releases = @(Invoke-RestMethod -Uri "${endpoint}?per_page=100" -Headers $headers -UserAgent 'Maps-Patcher-Actions' -TimeoutSec 60)
+    $devReleases = foreach ($item in $releases) {
+        if ($item.prerelease -and $item.tag_name -match '-dev(?:\.|$)') { $item }
+    }
+    $release = @($devReleases | Sort-Object published_at -Descending | Select-Object -First 1)[0]
+    if (!$release) { throw "No DEV prerelease was found for $Repository." }
+}
 $assets = @($release.assets | Where-Object name -Like '*.mpp')
 if ($assets.Count -ne 1) {
     throw 'Choose a release that publishes one Morphe .mpp bundle.'
@@ -29,6 +39,7 @@ if ($CatalogOnly) {
     return @{
         Repository = $Repository
         Tag = $release.tag_name
+        Channel = $Channel
         SHA256 = $assets[0].digest -replace '^sha256:', ''
         Catalog = $catalog
     }
@@ -52,6 +63,7 @@ if ($assets[0].digest -and $assets[0].digest -ne "sha256:$digest") {
 @{
     Repository = $Repository
     Tag = $release.tag_name
+    Channel = $Channel
     Directory = $source.FullName
     Bundle = $bundle
     SHA256 = $digest

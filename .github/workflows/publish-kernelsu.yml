@@ -24,6 +24,8 @@ on:
         type: string
       profile_tag:
         type: string
+      profile_channel:
+        type: string
     secrets:
       STOCK_APK_URL:
         required: true
@@ -45,6 +47,7 @@ jobs:
       build: ${{ steps.plan.outputs.build }}
       source: ${{ steps.plan.outputs.source }}
       source_tag: ${{ steps.plan.outputs.source_tag }}
+      source_channel: ${{ steps.plan.outputs.source_channel }}
       source_id: ${{ steps.plan.outputs.source_id }}
       source_patches: ${{ steps.plan.outputs.source_patches }}
       version: ${{ steps.plan.outputs.version }}
@@ -58,6 +61,7 @@ jobs:
         shell: pwsh
         env:
           SOURCE_REPO: ${{ vars.AUTO_PATCH_REPO }}
+          SOURCE_CHANNEL: ${{ vars.AUTO_PATCH_CHANNEL }}
           ROOT_PATCHES: ${{ vars.AUTO_ROOT_PATCHES }}
           PRIVATE_REPO: ${{ github.event.repository.private }}
           FORCE_BUILD: ${{ inputs.force }}
@@ -65,6 +69,7 @@ jobs:
           PROFILE_REPO: ${{ inputs.profile_repository }}
           PROFILE_PATCHES: ${{ inputs.profile_patches }}
           PROFILE_TAG: ${{ inputs.profile_tag }}
+          PROFILE_CHANNEL: ${{ inputs.profile_channel }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
           REPOSITORY_OWNER: ${{ github.repository_owner }}
           GITHUB_RELEASE_READ_TOKEN: ${{ github.token }}
@@ -78,6 +83,7 @@ jobs:
           }
           $source = if ($env:SOURCE_REPO) { $env:SOURCE_REPO } else { 'ShindouAris/morphe-patches' }
           $patches = $env:ROOT_PATCHES
+          $channel = if ($env:SOURCE_CHANNEL) { $env:SOURCE_CHANNEL } else { 'stable' }
           $requestedTag = ''
           $headers = @{ Authorization = "Bearer $env:GITHUB_RELEASE_READ_TOKEN" }
           $latest = Invoke-RestMethod "https://api.github.com/repos/$env:MODULE_RELEASE_REPO/releases/latest" -Headers $headers -SkipHttpErrorCheck -StatusCodeVariable status -TimeoutSec 60
@@ -98,29 +104,46 @@ jobs:
             $source = $request.patch_repository
             $patches = $request.root_patches
             $requestedTag = $request.patch_tag
+            $channel = $request.patch_channel
           } elseif ($env:SETUP_PROFILE -eq 'true') {
             $source = $env:PROFILE_REPO
             $patches = $env:PROFILE_PATCHES
             $requestedTag = $env:PROFILE_TAG
+            if ($env:PROFILE_CHANNEL) { $channel = $env:PROFILE_CHANNEL }
           } elseif ($profile) {
             if (!$env:SOURCE_REPO) { $source = $profile.repository }
             if (!$env:ROOT_PATCHES) { $patches = $profile.patches }
+            if (!$env:SOURCE_CHANNEL -and $profile.channel) { $channel = $profile.channel }
           }
           if ($source -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Set AUTO_PATCH_REPO in owner/name format.' }
+          if ($channel -notin 'stable','dev') { throw 'Source channel must be stable or dev.' }
           if ($patches -match '[\x00-\x1f\x7f]') { throw 'Patch names must be on one line.' }
           if ($requestedTag -and $requestedTag -notmatch '^[A-Za-z0-9.+_-]+$') { throw 'The source tag is invalid.' }
           $releaseUrl = if ($requestedTag) {
             "https://api.github.com/repos/$source/releases/tags/$([Uri]::EscapeDataString($requestedTag))"
-          } else {
+          } elseif ($channel -eq 'stable') {
             "https://api.github.com/repos/$source/releases/latest"
+          } else {
+            "https://api.github.com/repos/$source/releases?per_page=100"
           }
-          $release = Invoke-RestMethod $releaseUrl -Headers $headers -TimeoutSec 60
+          $release = if ($channel -eq 'dev' -and !$requestedTag) {
+            $releases = @(Invoke-RestMethod $releaseUrl -Headers $headers -TimeoutSec 60)
+            $devReleases = foreach ($item in $releases) {
+              if ($item.prerelease -and $item.tag_name -match '-dev(?:\.|$)') { $item }
+            }
+            $devReleases | Sort-Object published_at -Descending | Select-Object -First 1
+          } else {
+            Invoke-RestMethod $releaseUrl -Headers $headers -TimeoutSec 60
+          }
+          if (!$release) { throw "No DEV prerelease was found for $source." }
           if ($release.tag_name -notmatch '^[A-Za-z0-9.+_-]+$' -or $release.id -notmatch '^\d+$') {
             throw 'The upstream release metadata is invalid.'
           }
           $marker = "Source-Release: $source $($release.id)"
           $samePatches = $profile -and $profile.patches -eq [string]$patches
-          if ($issueNumber -eq 0 -and $env:SETUP_PROFILE -ne 'true' -and $env:FORCE_BUILD -ne 'true' -and $notes -contains $marker -and $samePatches) {
+          $profileChannel = if ($profile -and $profile.channel) { $profile.channel } else { 'stable' }
+          $sameChannel = $profile -and $profileChannel -eq $channel
+          if ($issueNumber -eq 0 -and $env:SETUP_PROFILE -ne 'true' -and $env:FORCE_BUILD -ne 'true' -and $notes -contains $marker -and $samePatches -and $sameChannel) {
             "Already published $source $($release.tag_name)." >> $env:GITHUB_STEP_SUMMARY
             return
           }
@@ -130,6 +153,7 @@ jobs:
             'build=true'
             "source=$source"
             "source_tag=$($release.tag_name)"
+            "source_channel=$channel"
             "source_id=$($release.id)"
             "source_patches=$patches"
             "version=$($release.tag_name)-r$code"
@@ -144,6 +168,7 @@ jobs:
       output: kernelsu
       patch_repository: ${{ needs.plan.outputs.source }}
       patch_tag: ${{ needs.plan.outputs.source_tag }}
+      patch_channel: ${{ needs.plan.outputs.source_channel }}
       root_patches: ${{ needs.plan.outputs.source_patches }}
       module_version: ${{ needs.plan.outputs.version }}
       module_version_code: ${{ fromJSON(needs.plan.outputs.version_code) }}
@@ -171,10 +196,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE_REPO: ${{ needs.plan.outputs.source }}
           SOURCE_TAG: ${{ needs.plan.outputs.source_tag }}
+          SOURCE_CHANNEL: ${{ needs.plan.outputs.source_channel }}
           SOURCE_ID: ${{ needs.plan.outputs.source_id }}
           SOURCE_PATCHES: ${{ needs.plan.outputs.source_patches }}
         run: |
           $zip = Get-ChildItem -LiteralPath module -Filter '*.zip' -File
           if (@($zip).Count -ne 1) { throw 'Expected exactly one KernelSU ZIP.' }
-          ./scripts/Publish-KernelSuRelease.ps1 -ModuleZip $zip.FullName -ReleaseRepository $env:MODULE_RELEASE_REPO -SourceRepository $env:SOURCE_REPO -SourceTag $env:SOURCE_TAG -SourceReleaseId $env:SOURCE_ID -SourcePatches $env:SOURCE_PATCHES
+          ./scripts/Publish-KernelSuRelease.ps1 -ModuleZip $zip.FullName -ReleaseRepository $env:MODULE_RELEASE_REPO -SourceRepository $env:SOURCE_REPO -SourceTag $env:SOURCE_TAG -SourceReleaseId $env:SOURCE_ID -SourceChannel $env:SOURCE_CHANNEL -SourcePatches $env:SOURCE_PATCHES
           "[Tải bản cập nhật KernelSU](https://github.com/$env:MODULE_RELEASE_REPO/releases/latest)" >> $env:GITHUB_STEP_SUMMARY

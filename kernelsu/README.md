@@ -1,6 +1,6 @@
 # Maps Speed cho KernelSU
 
-Module dùng Google Play Services chính thức. Với **Maps 26.44.06.1006895251**, script đọc catalog và bundle ShindouAris v1.17.0, sau đó áp dụng các mục đã chọn. Với **26.49.00.1032234246** và **26.50.00.1037654286**, script dùng bốn bản chuyển riêng ở phần dưới.
+Module dùng Google Play Services chính thức. Với **Maps 26.44.06.1006895251**, script đọc catalog và bundle ShindouAris Stable hoặc DEV, sau đó áp dụng các mục đã chọn. Với **26.49.00.1032234246** và **26.50.00.1037654286**, script dùng bốn bản chuyển riêng ở phần dưới.
 
 ## Chọn patch upstream trên Maps 26.44
 

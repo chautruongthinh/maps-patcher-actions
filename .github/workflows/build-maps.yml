@@ -10,6 +10,8 @@ on:
         type: string
       patch_tag:
         type: string
+      patch_channel:
+        type: string
       root_patches:
         type: string
       apk_patches:
@@ -74,8 +76,9 @@ jobs:
         env:
           PATCH_REPO: ${{ inputs.patch_repository }}
           PATCH_TAG: ${{ inputs.patch_tag }}
+          PATCH_CHANNEL: ${{ inputs.patch_channel }}
           GITHUB_RELEASE_READ_TOKEN: ${{ github.token }}
-        run: ./scripts/Get-PatchRelease.ps1 -Repository $env:PATCH_REPO -Tag $env:PATCH_TAG
+        run: ./scripts/Get-PatchRelease.ps1 -Repository $env:PATCH_REPO -Tag $env:PATCH_TAG -Channel $(if ($env:PATCH_CHANNEL) { $env:PATCH_CHANNEL } else { 'stable' })
       - name: Prepare build tools
         run: |
           $sdk = $env:ANDROID_HOME

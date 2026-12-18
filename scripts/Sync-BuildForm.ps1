@@ -1,13 +1,14 @@
 param(
     [string]$Repository = 'ShindouAris/morphe-patches',
     [string]$Tag,
+    [ValidateSet('stable','dev')][string]$Channel = 'stable',
     [string]$FormPath = "$PSScriptRoot/../.github/ISSUE_TEMPLATE/build-maps.yml"
 )
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/MapsPatchCatalog.ps1"
 if ($Tag -and $Tag -notmatch '^[A-Za-z0-9.+_-]+$') { throw 'Tag nguồn không hợp lệ.' }
-$release = & "$PSScriptRoot/Get-PatchRelease.ps1" -Repository $Repository -Tag $Tag -CatalogOnly
+$release = & "$PSScriptRoot/Get-PatchRelease.ps1" -Repository $Repository -Tag $Tag -CatalogOnly -Channel $Channel
 $policy = Get-MapsPatchPolicy
 $version = '26.44.06.1006895251'
 $names = @(Get-CompatibleMapsPatch $release.Catalog $version | ForEach-Object name | Sort-Object -Unique)

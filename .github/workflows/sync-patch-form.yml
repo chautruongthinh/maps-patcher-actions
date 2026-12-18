@@ -13,6 +13,11 @@ on:
       tag:
         description: "Tag nguồn. Để trống để dùng bản ổn định mới nhất"
         type: string
+      channel:
+        description: "Kênh source"
+        type: choice
+        options: [stable, dev]
+        default: stable
 
 permissions:
   contents: write
@@ -29,8 +34,9 @@ jobs:
         env:
           PATCH_REPOSITORY: ${{ inputs.repository }}
           PATCH_TAG: ${{ inputs.tag }}
+          PATCH_CHANNEL: ${{ inputs.channel }}
           GITHUB_RELEASE_READ_TOKEN: ${{ github.token }}
-        run: ./scripts/Sync-BuildForm.ps1 -Repository $env:PATCH_REPOSITORY -Tag $env:PATCH_TAG
+        run: ./scripts/Sync-BuildForm.ps1 -Repository $env:PATCH_REPOSITORY -Tag $env:PATCH_TAG -Channel $(if ($env:PATCH_CHANNEL) { $env:PATCH_CHANNEL } else { 'stable' })
       - name: Lưu danh sách ô chọn
         shell: bash
         run: |

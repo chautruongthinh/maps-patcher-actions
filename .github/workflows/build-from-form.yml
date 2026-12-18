@@ -21,6 +21,7 @@ jobs:
       publish: ${{ steps.selection.outputs.publish }}
       patch_repository: ${{ steps.selection.outputs.patch_repository }}
       patch_tag: ${{ steps.selection.outputs.patch_tag }}
+      patch_channel: ${{ steps.selection.outputs.patch_channel }}
       root_patches: ${{ steps.selection.outputs.root_patches }}
       apk_patches: ${{ steps.selection.outputs.apk_patches }}
       apk_package: ${{ steps.selection.outputs.apk_package }}
@@ -45,6 +46,7 @@ jobs:
       output: ${{ needs.selection.outputs.publish == 'true' && 'microg' || needs.selection.outputs.output }}
       patch_repository: ${{ needs.selection.outputs.patch_repository }}
       patch_tag: ${{ needs.selection.outputs.patch_tag }}
+      patch_channel: ${{ needs.selection.outputs.patch_channel }}
       root_patches: ${{ needs.selection.outputs.root_patches }}
       apk_patches: ${{ needs.selection.outputs.apk_patches }}
       apk_package: ${{ needs.selection.outputs.apk_package }}
@@ -66,5 +68,6 @@ jobs:
       profile_repository: ${{ needs.selection.outputs.patch_repository }}
       profile_patches: ${{ needs.selection.outputs.root_patches }}
       profile_tag: ${{ needs.selection.outputs.patch_tag }}
+      profile_channel: ${{ needs.selection.outputs.patch_channel }}
     secrets:
       STOCK_APK_URL: ${{ secrets.STOCK_APK_URL }}

@@ -70,6 +70,13 @@ public final class WazeModSource {
         return new Intent(action).setPackage(pkg);
     }
 
+    public static boolean isWaze(String pkg) {
+        for (String candidate : PACKAGES) {
+            if (candidate.equals(pkg)) return true;
+        }
+        return false;
+    }
+
     public static boolean isWyn(String pkg) {
         return WYN.equals(pkg);
     }

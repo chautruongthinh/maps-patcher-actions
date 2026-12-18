@@ -14,6 +14,17 @@ body:
       default: 0
     validations:
       required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Kênh source
+      description: Stable dùng release chính thức. DEV dùng prerelease mới nhất từ branch dev.
+      options:
+        - Stable
+        - DEV
+      default: 0
+    validations:
+      required: true
   # BEGIN PATCH OPTIONS
   - type: checkboxes
     id: common

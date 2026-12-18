@@ -45,14 +45,20 @@ $repository = $repository -replace '^https://github\.com/', '' -replace '(?:\.gi
 if ($repository -notmatch '^[\w.-]+/[\w.-]+$') { throw 'Repo patch phải có dạng owner/repo hoặc URL GitHub.' }
 $tag = $sections['Tag nguồn']
 if ($tag -and $tag -notmatch '^[A-Za-z0-9.+_-]+$') { throw 'Tag nguồn không hợp lệ.' }
+$channel = switch ($sections['Kênh source']) {
+    'DEV' { 'dev' }
+    'Stable' { 'stable' }
+    default { 'stable' }
+}
 $publish = $output -ne 'microg' -and $sections['Đầu ra'] -ne 'Module KernelSU (chỉ build ZIP)'
-if ($publish -and $tag) { throw 'Để trống Tag nguồn khi phát hành để lấy bản ổn định mới nhất.' }
+if ($publish -and $tag) { throw 'Để trống Tag nguồn khi phát hành để lấy release mới nhất của kênh đã chọn.' }
 
 $result = [ordered]@{
     output = $output
     publish = $publish.ToString().ToLowerInvariant()
     patch_repository = $repository
     patch_tag = $tag
+    patch_channel = $channel
     root_patches = if ($output -ne 'microg') { (($patches + $root) | Select-Object -Unique) -join ',' }
     apk_patches = if ($output -ne 'kernelsu') { (($patches + $apk) | Select-Object -Unique) -join ',' }
     apk_package = $sections['Tên gói APK']
